@@ -3,6 +3,7 @@ package com.edusistem.core.activity.presentation.controllers;
 import com.edusistem.core.activity.application.use_case.dtos.ActivityCommands;
 import com.edusistem.core.activity.domain.inputports.GradeActivityUseCase;
 import com.edusistem.core.activity.domain.inputports.ManageActivityUseCase;
+import com.edusistem.core.activity.presentation.dtos.ActivityDtos.BulkGradeRequest;
 import com.edusistem.core.activity.presentation.dtos.ActivityDtos.ActivityResponse;
 import com.edusistem.core.activity.presentation.dtos.ActivityDtos.CreateActivityRequest;
 import com.edusistem.core.activity.presentation.dtos.ActivityDtos.RecordGradesRequest;
@@ -96,6 +97,17 @@ public class ActivityController {
         List<ActivityCommands.GradeInput> inputs = request.grades().stream()
                 .map(g -> new ActivityCommands.GradeInput(g.studentId(), g.grade(), g.comment())).toList();
         return gradeActivity.recordGrades(new ActivityCommands.RecordGrades(user.id(), id, inputs)).stream()
+                .map(StudentGradeResponse::from).toList();
+    }
+
+    @PostMapping("/{id}/grades/bulk")
+    @Operation(summary = "Calificación en lote: nota para quien no tiene (FILL_MISSING), para varios estudiantes "
+            + "(APPLY_TO_SELECTED) o notas pegadas desde Excel (PASTE: una por línea en el orden de la lista, o "
+            + "código y nota separados por tabulador o punto y coma)")
+    public List<StudentGradeResponse> bulkGrade(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable Long id,
+                                                @Valid @RequestBody BulkGradeRequest request) {
+        return gradeActivity.bulkGrade(new ActivityCommands.BulkGrade(user.id(), id, request.mode(), request.grade(),
+                        request.comment(), request.studentIds(), request.pasted())).stream()
                 .map(StudentGradeResponse::from).toList();
     }
 

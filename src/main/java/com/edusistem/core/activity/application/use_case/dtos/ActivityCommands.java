@@ -22,4 +22,18 @@ public final class ActivityCommands {
 
     public record RecordGrades(Long teacherId, Long activityId, List<GradeInput> grades) {
     }
+
+    public enum BulkMode {
+        /** {@code grade} para cada estudiante activo que aún no tiene nota (p. ej. 0 a quien no entregó). */
+        FILL_MISSING,
+        /** {@code grade} para los estudiantes de {@code studentIds}. */
+        APPLY_TO_SELECTED,
+        /** Notas pegadas desde una hoja de cálculo en {@code pasted} (ver PastedGradesParser). */
+        PASTE
+    }
+
+    /** {@code comment} nulo conserva el comentario que ya tuviera cada nota. */
+    public record BulkGrade(Long teacherId, Long activityId, BulkMode mode, BigDecimal grade, String comment,
+                            List<Long> studentIds, String pasted) {
+    }
 }

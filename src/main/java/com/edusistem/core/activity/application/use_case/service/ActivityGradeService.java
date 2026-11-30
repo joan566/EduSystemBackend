@@ -8,6 +8,7 @@ import com.edusistem.core.activity.domain.entity.ActivityGrade;
 import com.edusistem.core.activity.domain.inputports.GradeActivityUseCase;
 import com.edusistem.core.activity.domain.outputports.ActivityGradeRepositoryPort;
 import com.edusistem.core.activity.domain.outputports.ActivityRepositoryPort;
+import com.edusistem.core.activity.domain.service.PastedGradesParser;
 import com.edusistem.core.activity.domain.vo.StudentGradeView;
 import com.edusistem.core.audit.domain.enums.AuditAction;
 import com.edusistem.core.audit.domain.inputports.RecordAuditUseCase;
@@ -21,6 +22,7 @@ import com.edusistem.core.shared.domain.exceptions.ResourceNotFoundException;
 import com.edusistem.core.student.domain.entity.Student;
 import com.edusistem.core.student.domain.outputports.StudentGroupRepositoryPort;
 import com.edusistem.core.student.domain.outputports.StudentRepositoryPort;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -102,6 +104,101 @@ public class ActivityGradeService implements GradeActivityUseCase {
         }
         audit.success(command.teacherId(), AuditAction.GRADE_UPDATED, target, details.toString());
         return listGrades(command.teacherId(), activity.getId());
+    }
+
+    @Override
+    @UseCaseTransactional
+    public List<StudentGradeView> bulkGrade(ActivityCommands.BulkGrade command) {
+        List<StudentGradeView> current = listGrades(command.teacherId(), command.activityId());
+        if (command.mode() == null) {
+            throw new InvalidRequestException("INVALID_BULK_MODE", "mode is required");
+        }
+        String comment = command.comment() == null || command.comment().isBlank() ? null : command.comment().trim();
+        List<ActivityCommands.GradeInput> inputs = new ArrayList<>();
+        switch (command.mode()) {
+            case FILL_MISSING -> {
+                requireGrade(command.grade());
+                current.stream().filter(v -> v.grade() == null).forEach(v ->
+                        inputs.add(new ActivityCommands.GradeInput(v.studentId(), command.grade(), comment)));
+            }
+            case APPLY_TO_SELECTED -> {
+                requireGrade(command.grade());
+                if (command.studentIds() == null || command.studentIds().isEmpty()) {
+                    throw new InvalidRequestException("STUDENTS_REQUIRED", "Select at least one student");
+                }
+                Map<Long, StudentGradeView> byId = current.stream()
+                        .collect(Collectors.toMap(StudentGradeView::studentId, Function.identity()));
+                for (Long id : new java.util.LinkedHashSet<>(command.studentIds())) {
+                    StudentGradeView view = byId.get(id);
+                    if (view == null) {
+                        throw new InvalidRequestException("STUDENT_NOT_IN_GROUP",
+                                "Student " + id + " does not belong to the group of this activity");
+                    }
+                    inputs.add(new ActivityCommands.GradeInput(id, command.grade(),
+                            comment != null ? comment : view.comment()));
+                }
+            }
+            case PASTE -> inputs.addAll(pastedInputs(command.pasted(), current, comment));
+        }
+        if (inputs.isEmpty()) {
+            return current;
+        }
+        return recordGrades(new ActivityCommands.RecordGrades(command.teacherId(), command.activityId(), inputs));
+    }
+
+    private List<ActivityCommands.GradeInput> pastedInputs(String pasted, List<StudentGradeView> current,
+                                                           String comment) {
+        PastedGradesParser.Result parsed = PastedGradesParser.parse(pasted);
+        List<ActivityCommands.GradeInput> inputs = new ArrayList<>();
+        if (!parsed.keyed()) {
+            if (parsed.lines().size() != current.size()) {
+                throw new InvalidRequestException("PASTE_COUNT_MISMATCH", "You pasted " + parsed.lines().size()
+                        + " line(s) but the group has " + current.size() + " student(s); paste one line per student"
+                        + " in the order of the list, or two columns (code and grade)");
+            }
+            for (int i = 0; i < current.size(); i++) {
+                PastedGradesParser.Line line = parsed.lines().get(i);
+                if (line.grade() != null) {
+                    StudentGradeView view = current.get(i);
+                    inputs.add(new ActivityCommands.GradeInput(view.studentId(), line.grade(),
+                            comment != null ? comment : view.comment()));
+                }
+            }
+            return inputs;
+        }
+        Map<String, StudentGradeView> byKey = new java.util.HashMap<>();
+        for (StudentGradeView view : current) {
+            byKey.put(normalize(view.studentCode()), view);
+            students.findById(view.studentId()).map(Student::getIdentificationNumber)
+                    .filter(n -> n != null && !n.isBlank()).ifPresent(n -> byKey.putIfAbsent(normalize(n), view));
+        }
+        Set<Long> seen = new HashSet<>();
+        for (PastedGradesParser.Line line : parsed.lines()) {
+            StudentGradeView view = byKey.get(normalize(line.key()));
+            if (view == null) {
+                throw new InvalidRequestException("PASTE_UNKNOWN_STUDENT", "Line " + line.lineNumber()
+                        + ": no student of the group has code or document \"" + line.key() + "\"");
+            }
+            if (!seen.add(view.studentId())) {
+                throw new InvalidRequestException("PASTE_DUPLICATE_STUDENT", "Line " + line.lineNumber()
+                        + ": student \"" + line.key() + "\" appears more than once");
+            }
+            if (line.grade() != null) {
+                inputs.add(new ActivityCommands.GradeInput(view.studentId(), line.grade(),
+                        comment != null ? comment : view.comment()));
+            }
+        }
+        return inputs;
+    }
+
+    private static String normalize(String key) {
+        return key.trim().toUpperCase(java.util.Locale.ROOT);
+    }
+
+    private static void requireGrade(BigDecimal grade) {
+        if (grade == null) {
+            throw new InvalidRequestException("GRADE_REQUIRED", "grade is required");
+        }
     }
 
     @Override

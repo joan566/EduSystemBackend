@@ -1,5 +1,6 @@
 package com.edusistem.core.activity.presentation.dtos;
 
+import com.edusistem.core.activity.application.use_case.dtos.ActivityCommands;
 import com.edusistem.core.activity.domain.vo.ActivityView;
 import com.edusistem.core.activity.domain.vo.StudentGradeView;
 import jakarta.validation.Valid;
@@ -45,6 +46,15 @@ public final class ActivityDtos {
     }
 
     public record RecordGradesRequest(@NotEmpty @Valid List<GradeRequest> grades) {
+    }
+
+    /**
+     * FILL_MISSING: {@code grade} a quien no tiene nota. APPLY_TO_SELECTED: {@code grade} a {@code studentIds}.
+     * PASTE: {@code pasted} con una nota por línea en el orden de la lista, o "código[TAB o ;]nota".
+     */
+    public record BulkGradeRequest(@NotNull ActivityCommands.BulkMode mode, @DecimalMin("0.00") BigDecimal grade,
+                                   @Size(max = 500) String comment, @Size(max = 500) List<Long> studentIds,
+                                   @Size(max = 20000) String pasted) {
     }
 
     public record StudentGradeResponse(Long studentId, String studentCode, String studentName, BigDecimal grade,
