@@ -2,14 +2,17 @@ package com.edusistem.core.gradebook.infrastructure.config;
 
 import com.edusistem.core.academic.domain.outputports.TeachingPeriodRepositoryPort;
 import com.edusistem.core.activity.domain.inputports.GradeActivityUseCase;
+import com.edusistem.core.activity.domain.inputports.ManageActivityUseCase;
 import com.edusistem.core.audit.domain.inputports.RecordAuditUseCase;
 import com.edusistem.core.evaluation.domain.outputports.EvaluationCategoryRepositoryPort;
+import com.edusistem.core.evaluation.domain.outputports.EvaluationRepositoryPort;
 import com.edusistem.core.gradebook.application.contracts.EnrolledStudentLookup;
 import com.edusistem.core.gradebook.application.enrollment.DefaultEnrolledStudentLookup;
 import com.edusistem.core.gradebook.application.use_case.service.GradeAttachmentService;
 import com.edusistem.core.gradebook.application.use_case.service.GradebookService;
 import com.edusistem.core.gradebook.application.use_case.service.ObservationDraftService;
 import com.edusistem.core.gradebook.application.use_case.service.ReportCardService;
+import com.edusistem.core.gradebook.application.use_case.service.RubricDraftService;
 import com.edusistem.core.gradebook.application.use_case.service.RubricService;
 import com.edusistem.core.gradebook.application.use_case.service.StudentObservationService;
 import com.edusistem.core.gradebook.domain.inputports.ManageStudentObservationUseCase;
@@ -70,6 +73,14 @@ public class GradebookBeanConfig {
                                                     ZoneId schoolZoneId) {
         return new ObservationDraftService(gradebook, observations, teachingPeriods, students, ai, guard, audit, clock,
                 schoolZoneId);
+    }
+
+    @Bean
+    RubricDraftService rubricDraftService(GradebookQueryPort query, EvaluationRepositoryPort evaluations,
+                                          TeachingPeriodRepositoryPort teachingPeriods,
+                                          ManageActivityUseCase activities, TextGenerationPort ai,
+                                          OwnershipGuard guard, RecordAuditUseCase audit) {
+        return new RubricDraftService(query, evaluations, teachingPeriods, activities, ai, guard, audit);
     }
 
     @Bean

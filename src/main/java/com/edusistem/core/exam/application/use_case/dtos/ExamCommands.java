@@ -49,4 +49,13 @@ public final class ExamCommands {
     public record GenerateVersions(Long teacherId, Long examId, int count, boolean shuffleQuestions,
                                    boolean shuffleOptions) {
     }
+
+    /**
+     * Borrador de preguntas con IA. {@code sourceText}: material de clase opcional en el que basarse;
+     * {@code gradeLevel} y {@code subjectName}: contexto opcional; {@code difficulty}: BASIC, MIXED (por defecto) o
+     * ADVANCED.
+     */
+    public record GenerateQuestions(Long teacherId, String topic, String sourceText, int numberOfQuestions,
+                                    int optionCount, String gradeLevel, String subjectName, String difficulty) {
+    }
 }

@@ -11,6 +11,8 @@ import com.edusistem.core.exam.application.use_case.service.SubmissionBatchWorke
 import com.edusistem.core.exam.application.use_case.service.ExamContextLoader;
 import com.edusistem.core.exam.application.use_case.service.ExamDocumentImportService;
 import com.edusistem.core.exam.application.use_case.service.ExamQualityService;
+import com.edusistem.core.exam.application.use_case.service.QuestionGenerationService;
+import com.edusistem.core.shared.domain.outputports.TextGenerationPort;
 import com.edusistem.core.exam.application.use_case.service.ExamService;
 import com.edusistem.core.exam.application.use_case.service.SubmissionDetailsAssembler;
 import com.edusistem.core.exam.application.use_case.service.SubmissionProcessingService;
@@ -74,6 +76,11 @@ public class ExamBeanConfig {
     ExamQualityService examQualityService(ExamContextLoader loader, ExamRepositoryPort exams,
                                           ExamSubmissionRepositoryPort submissions, RecordAuditUseCase audit) {
         return new ExamQualityService(loader, exams, submissions, audit);
+    }
+
+    @Bean
+    QuestionGenerationService questionGenerationService(TextGenerationPort ai, RecordAuditUseCase audit) {
+        return new QuestionGenerationService(ai, audit);
     }
 
     @Bean

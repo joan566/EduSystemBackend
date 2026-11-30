@@ -49,6 +49,14 @@ public final class ExamQualityDtos {
         }
     }
 
+    /** Borrador de preguntas con IA; ver POST /exams/question-drafts. */
+    public record QuestionDraftRequest(@jakarta.validation.constraints.NotBlank @Size(max = 300) String topic,
+                                       @Size(max = 20000) String sourceText, @Min(1) @Max(30) int numberOfQuestions,
+                                       @Min(2) @Max(6) Integer optionCount, @Size(max = 50) String gradeLevel,
+                                       @Size(max = 100) String subjectName,
+                                       @Pattern(regexp = "(?i)BASIC|MIXED|ADVANCED") String difficulty) {
+    }
+
     /** Por defecto se barajan preguntas y opciones. */
     public record GenerateVersionsRequest(@Min(2) @Max(4) int count, Boolean shuffleQuestions, Boolean shuffleOptions) {
     }
