@@ -1,6 +1,6 @@
 # Política de Privacidad - EduSistem
 
-**Fecha de última actualización: 3 de octubre de 2026**
+**Fecha de última actualización: 30 de noviembre de 2026**
 
 ## 1. Introducción
 
@@ -134,8 +134,17 @@ Entre ellos pueden encontrarse:
 
 - **Servicios de alojamiento y bases de datos:** utilizados para almacenar y procesar la información necesaria para operar la plataforma.
 - **Proveedores de correo electrónico:** utilizados para enviar mensajes de verificación de cuenta y recuperación de contraseña.
+- **Proveedor de inteligencia artificial (Anthropic, modelo Claude):** cuando la función está habilitada y el docente la usa, propone borradores de observaciones del boletín, preguntas de examen y rúbricas.
 
 Estos proveedores solo reciben la información necesaria para prestar los servicios correspondientes.
+
+#### Uso del asistente de inteligencia artificial
+
+- El asistente solo se usa cuando el docente lo solicita; lo que propone es un borrador que el docente revisa, modifica y decide si guarda.
+- Para los borradores de observaciones se envía únicamente información de desempeño **sin datos que identifiquen al estudiante**: la asignatura, la nota del periodo, niveles de logro por categoría y por evaluación, nombres de las evaluaciones, entregas pendientes, número de inasistencias y la tendencia. **No se envían** nombres, códigos, números de documento, correos, fotografías ni los comentarios escritos por el docente. El nombre del estudiante se agrega en EduSistem después de recibir el borrador.
+- Para generar preguntas o rúbricas se envía el tema, el material de clase que el docente decida pegar y los datos de la actividad (nombre, descripción, asignatura y grado), sin información de estudiantes.
+- Cada uso queda registrado en la auditoría, sin el contenido enviado.
+- Las observaciones también pueden generarse con plantillas internas, sin enviar información a ningún proveedor.
 
 ### 5.2. Requerimientos legales
 
