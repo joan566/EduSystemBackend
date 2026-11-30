@@ -84,6 +84,11 @@ public class ExamSubmissionRepositoryAdapter implements ExamSubmissionRepository
     }
 
     @Override
+    public List<ExamSubmission> findByExamId(Long examId) {
+        return submissions.findByExamIdOrderByIdAsc(examId).stream().map(this::assemble).toList();
+    }
+
+    @Override
     public PageResult<ExamSubmissionSummary> findSummariesByExamId(Long examId, ExamSubmissionStatus status, PageQuery page) {
         return PageMapper.toResult(submissions.findSummaries(examId, status, PageMapper.pageable(page)), s -> s);
     }

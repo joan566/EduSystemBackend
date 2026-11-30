@@ -9,7 +9,10 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Calcula la puntuación bruta: suma de los puntos de las preguntas respondidas correctamente. */
+/**
+ * Calcula la puntuación bruta: suma de los puntos de las preguntas respondidas correctamente. Una pregunta anulada
+ * suma sus puntos a todos, haya respondido lo que haya respondido.
+ */
 public final class ExamScorer {
 
     private ExamScorer() {
@@ -34,6 +37,9 @@ public final class ExamScorer {
     }
 
     private static Boolean evaluate(ExamQuestion question, ExamAnswer answer) {
+        if (question.isVoided()) {
+            return true;
+        }
         AnswerDetectionStatus status = answer.getDetectionStatus();
         if (status == AnswerDetectionStatus.MANUAL) {
             // El profesor confirmó la respuesta: vacía = incorrecta confirmada.

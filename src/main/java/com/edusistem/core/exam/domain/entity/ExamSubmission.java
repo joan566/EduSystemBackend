@@ -37,6 +37,8 @@ public class ExamSubmission {
      */
     private BigDecimal scoreOverride;
     private String statusDetail;
+    /** Versión del examen que presentó (A, B...); nula si el examen no tiene versiones. */
+    private String versionCode;
     private LocalDateTime submittedAt;
     private LocalDateTime processedAt;
     @Builder.Default

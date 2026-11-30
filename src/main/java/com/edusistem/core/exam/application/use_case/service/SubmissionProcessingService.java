@@ -9,6 +9,7 @@ import com.edusistem.core.exam.domain.entity.Exam;
 import com.edusistem.core.exam.domain.entity.ExamAnswer;
 import com.edusistem.core.exam.domain.entity.ExamQuestion;
 import com.edusistem.core.exam.domain.entity.ExamSubmission;
+import com.edusistem.core.exam.domain.entity.ExamVersion;
 import com.edusistem.core.exam.domain.enums.ExamSubmissionStatus;
 import com.edusistem.core.exam.domain.exceptions.AnswerSheetProcessingException;
 import com.edusistem.core.exam.domain.inputports.SubmitAnswerSheetUseCase;
@@ -88,6 +89,7 @@ public class SubmissionProcessingService implements SubmitAnswerSheetUseCase {
         String qrText = null;
         Student student;
         SheetScan scan;
+        ExamVersion version;
         try {
             requireImage(command.image());
             if (!exam.isReady()) {
@@ -98,7 +100,9 @@ public class SubmissionProcessingService implements SubmitAnswerSheetUseCase {
             scan = command.scan() != null ? command.scan()
                     : processor.scan(command.image(), new AnswerSheetLayout(exam.getNumberOfQuestions(), exam.optionCount()));
             qrText = scan.qrText();
-            student = identifyStudent(command, ctx, qrText);
+            QrPayload payload = qrText == null ? null : QrPayload.parse(qrText);
+            student = identifyStudent(command, ctx, payload);
+            version = resolveVersion(command, exam, payload);
         } catch (DomainException e) {
             audit.failure(command.teacherId(), AuditAction.EXAM_PROCESSED, ExamService.target(command.examId(), ctx.evaluation()),
                     e.getCode() + ": " + e.getMessage());
@@ -123,11 +127,13 @@ public class SubmissionProcessingService implements SubmitAnswerSheetUseCase {
         submission.setImagePath(storage.store("submissions/exam-" + exam.getId(), command.fileName(), command.image()));
         submission.setSubmittedAt(now);
         submission.setStatus(ExamSubmissionStatus.PROCESSING);
+        submission.setVersionCode(version == null ? null : version.getCode());
 
         try {
             GradingScale scale = loader.requireScale(ctx.evaluation().getTeachingPeriodId());
             BubbleReading reading = scan.requireReading();
-            applyReading(submission, exam, scale, ctx.evaluation().getMaximumScore(), classifier.classify(reading), now);
+            applyReading(submission, exam, version, scale, ctx.evaluation().getMaximumScore(),
+                    classifier.classify(reading), now);
         } catch (AnswerSheetProcessingException e) {
             submission.markFailed(e.getMessage(), now);
         } catch (RuntimeException e) {
@@ -157,15 +163,22 @@ public class SubmissionProcessingService implements SubmitAnswerSheetUseCase {
         }
     }
 
-    private void applyReading(ExamSubmission submission, Exam exam, GradingScale scale, BigDecimal maximumScore,
-                              List<DetectedAnswer> detected, LocalDateTime now) {
+    /**
+     * Guarda las respuestas en la numeración y letras originales: con versiones, la burbuja de la posición impresa p y
+     * letra L se traduce a la pregunta y opción originales que esa versión imprimió ahí.
+     */
+    private void applyReading(ExamSubmission submission, Exam exam, ExamVersion version, GradingScale scale,
+                              BigDecimal maximumScore, List<DetectedAnswer> detected, LocalDateTime now) {
         if (detected.size() != exam.getNumberOfQuestions()) {
             throw new AnswerSheetProcessingException("SHEET_READ_ERROR", "The sheet reading does not match the exam");
         }
         List<ExamAnswer> answers = new ArrayList<>();
         for (DetectedAnswer d : detected) {
-            ExamQuestion question = exam.questionByNumber(d.questionNumber());
-            answers.add(ExamAnswer.builder().questionId(question.getId()).selectedOption(d.selectedOption())
+            int number = version == null ? d.questionNumber() : version.originalQuestion(d.questionNumber());
+            String option = version == null ? d.selectedOption()
+                    : version.originalLetter(d.questionNumber(), d.selectedOption());
+            ExamQuestion question = exam.questionByNumber(number);
+            answers.add(ExamAnswer.builder().questionId(question.getId()).selectedOption(option)
                     .detectionStatus(d.status()).detectionConfidence(d.confidence()).build());
         }
         submission.setAnswers(answers);
@@ -176,10 +189,37 @@ public class SubmissionProcessingService implements SubmitAnswerSheetUseCase {
         submission.refreshReviewStatus();
     }
 
-    private Student identifyStudent(SubmissionCommands.Submit command, ExamContext ctx, String qrText) {
+    /**
+     * Versión que presentó el estudiante: la del QR (EDU2) o, sin QR, la indicada a mano. Una hoja EDU1 de un examen que
+     * después recibió versiones corresponde a la A, que conserva el orden original.
+     */
+    private ExamVersion resolveVersion(SubmissionCommands.Submit command, Exam exam, QrPayload payload) {
+        List<ExamVersion> versions = loader.versions(exam.getId());
+        String code = payload != null ? payload.versionCode()
+                : command.versionCode() == null || command.versionCode().isBlank() ? null
+                : command.versionCode().trim().toUpperCase(java.util.Locale.ROOT);
+        if (versions.isEmpty()) {
+            if (code != null && !"A".equals(code)) {
+                throw new BusinessRuleException("QR_VERSION_UNKNOWN", "The exam has no version " + code);
+            }
+            return null;
+        }
+        if (code == null) {
+            if (payload != null) {
+                code = "A";
+            } else {
+                throw new BusinessRuleException("VERSION_REQUIRED",
+                        "This exam has versions; provide versionCode to assign the sheet manually");
+            }
+        }
+        String wanted = code;
+        return versions.stream().filter(v -> v.getCode().equals(wanted)).findFirst()
+                .orElseThrow(() -> new BusinessRuleException("QR_VERSION_UNKNOWN", "The exam has no version " + wanted));
+    }
+
+    private Student identifyStudent(SubmissionCommands.Submit command, ExamContext ctx, QrPayload payload) {
         Student student;
-        if (qrText != null) {
-            QrPayload payload = QrPayload.parse(qrText);
+        if (payload != null) {
             if (payload.examId() != ctx.exam().getId()) {
                 throw new BusinessRuleException("QR_EXAM_MISMATCH", "The QR code belongs to a different exam");
             }

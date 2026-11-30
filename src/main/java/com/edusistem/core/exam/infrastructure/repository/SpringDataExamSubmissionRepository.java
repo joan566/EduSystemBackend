@@ -18,6 +18,8 @@ public interface SpringDataExamSubmissionRepository extends JpaRepository<ExamSu
 
     boolean existsByExamId(Long examId);
 
+    List<ExamSubmissionEntity> findByExamIdOrderByIdAsc(Long examId);
+
     @Query(value = """
             select new com.edusistem.core.exam.domain.vo.ExamSubmissionSummary(s.id, s.studentId, s.studentCode,
                 concat(st.lastName, ' ', st.firstName), s.status, s.score, s.finalGrade,

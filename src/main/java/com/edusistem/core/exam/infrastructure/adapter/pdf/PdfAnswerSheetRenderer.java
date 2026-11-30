@@ -61,15 +61,19 @@ public class PdfAnswerSheetRenderer implements AnswerSheetRendererPort {
     @Override
     public byte[] render(List<AnswerSheetData> sheets, QuestionBookletData booklet) {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            QuestionBookletWriter bookletWriter = booklet == null ? null : new QuestionBookletWriter(document);
+            QuestionBookletWriter bookletWriter = null;
             for (AnswerSheetData sheet : sheets) {
                 PDPage page = new PDPage(new PDRectangle((float) AnswerSheetLayout.PAGE_WIDTH, (float) PAGE_H));
                 document.addPage(page);
                 try (PDPageContentStream cs = new PDPageContentStream(document, page)) {
                     drawSheet(cs, sheet);
                 }
-                if (bookletWriter != null) {
-                    bookletWriter.write(document, booklet);
+                QuestionBookletData sheetBooklet = sheet.booklet() != null ? sheet.booklet() : booklet;
+                if (sheetBooklet != null) {
+                    if (bookletWriter == null) {
+                        bookletWriter = new QuestionBookletWriter(document);
+                    }
+                    bookletWriter.write(document, sheetBooklet);
                 }
             }
             document.save(out);

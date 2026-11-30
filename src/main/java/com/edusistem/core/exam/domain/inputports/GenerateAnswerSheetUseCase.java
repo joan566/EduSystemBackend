@@ -11,5 +11,10 @@ public interface GenerateAnswerSheetUseCase {
     PdfDocument forGroup(Long teacherId, Long examId, boolean includeQuestions);
 
     /** Solo el cuadernillo de preguntas (una copia, para fotocopiar). */
-    PdfDocument questionBooklet(Long teacherId, Long examId);
+    default PdfDocument questionBooklet(Long teacherId, Long examId) {
+        return questionBooklet(teacherId, examId, null);
+    }
+
+    /** Cuadernillo de una versión del examen ({@code versionCode} nulo = el orden original, que es la versión A). */
+    PdfDocument questionBooklet(Long teacherId, Long examId, String versionCode);
 }

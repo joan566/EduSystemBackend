@@ -12,8 +12,8 @@ public interface AnswerSheetRendererPort {
     }
 
     /**
-     * Genera un PDF con una hoja por elemento; si {@code booklet} no es nulo, detrás de cada hoja van las páginas del
-     * cuadernillo de preguntas (cada estudiante recibe su juego completo).
+     * Genera un PDF con una hoja por elemento; detrás de cada hoja va su cuadernillo ({@link AnswerSheetData#booklet()})
+     * o, si no tiene, {@code booklet} cuando no es nulo (cada estudiante recibe su juego completo).
      */
     byte[] render(List<AnswerSheetData> sheets, QuestionBookletData booklet);
 

@@ -50,17 +50,19 @@ public final class ExamDtos {
     public record OptionResponse(String letter, String text) {
     }
 
+    /** {@code voided}: anulada, suma a todos. */
     public record QuestionResponse(int questionNumber, String statement, String correctOption, BigDecimal points,
-                                   List<OptionResponse> options) {
+                                   List<OptionResponse> options, boolean voided) {
 
         static QuestionResponse from(ExamQuestion q) {
             return new QuestionResponse(q.getQuestionNumber(), q.getStatement(), q.getCorrectOption(), q.getPoints(),
-                    q.getOptions().stream().map(o -> new OptionResponse(o.getOptionLetter(), o.getOptionText())).toList());
+                    q.getOptions().stream().map(o -> new OptionResponse(o.getOptionLetter(), o.getOptionText())).toList(),
+                    q.isVoided());
         }
 
         static QuestionResponse from(ExamCommands.QuestionInput q) {
             return new QuestionResponse(q.questionNumber(), q.statement(), q.correctOption(), q.points(),
-                    q.options().stream().map(o -> new OptionResponse(o.letter(), o.text())).toList());
+                    q.options().stream().map(o -> new OptionResponse(o.letter(), o.text())).toList(), false);
         }
     }
 

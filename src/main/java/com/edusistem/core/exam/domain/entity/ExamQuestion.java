@@ -21,6 +21,8 @@ public class ExamQuestion {
     private String statement;
     private String correctOption;
     private BigDecimal points;
+    /** Anulada: cuenta como correcta para todos (p. ej. enunciado ambiguo o sin respuesta válida). */
+    private boolean voided;
     @Builder.Default
     private List<ExamQuestionOption> options = new ArrayList<>();
 

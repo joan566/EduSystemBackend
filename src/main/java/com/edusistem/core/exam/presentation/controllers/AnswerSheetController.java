@@ -46,10 +46,12 @@ public class AnswerSheetController {
     }
 
     @GetMapping(value = "/question-booklet", produces = MediaType.APPLICATION_PDF_VALUE)
-    @Operation(summary = "Genera solo el cuadernillo de preguntas (enunciados y opciones, sin respuestas)")
+    @Operation(summary = "Genera solo el cuadernillo de preguntas (enunciados y opciones, sin respuestas); con "
+            + "versionCode, el de esa versión del examen")
     public ResponseEntity<byte[]> questionBooklet(@AuthenticationPrincipal AuthenticatedUser user,
-                                                  @PathVariable Long examId) {
-        return pdf(answerSheets.questionBooklet(user.id(), examId));
+                                                  @PathVariable Long examId,
+                                                  @RequestParam(required = false) String versionCode) {
+        return pdf(answerSheets.questionBooklet(user.id(), examId, versionCode));
     }
 
     private static ResponseEntity<byte[]> pdf(PdfDocument document) {

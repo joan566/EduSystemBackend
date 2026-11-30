@@ -11,12 +11,18 @@ public final class SubmissionCommands {
     /**
      * {@code studentId} solo se usa cuando el QR no es legible (asignación manual) o para verificar coherencia.
      * {@code scan}: análisis ya hecho de {@code image} (lo aporta el lote para no decodificarla otra vez); nulo = analizarla.
+     * {@code versionCode}: versión del examen cuando el QR no es legible y el examen tiene versiones.
      */
     public record Submit(Long teacherId, Long examId, byte[] image, String fileName, Long studentId, boolean replace,
-                         SheetScan scan) {
+                         SheetScan scan, String versionCode) {
 
         public Submit(Long teacherId, Long examId, byte[] image, String fileName, Long studentId, boolean replace) {
-            this(teacherId, examId, image, fileName, studentId, replace, null);
+            this(teacherId, examId, image, fileName, studentId, replace, null, null);
+        }
+
+        public Submit(Long teacherId, Long examId, byte[] image, String fileName, Long studentId, boolean replace,
+                      SheetScan scan) {
+            this(teacherId, examId, image, fileName, studentId, replace, scan, null);
         }
     }
 

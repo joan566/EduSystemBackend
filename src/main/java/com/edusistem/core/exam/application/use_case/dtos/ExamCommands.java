@@ -36,4 +36,17 @@ public final class ExamCommands {
 
     public record ReplaceQuestionsFromDocument(Long teacherId, Long examId, byte[] content) {
     }
+
+    /**
+     * Corrige la clave o anula una pregunta y recalifica todas las hojas ya leídas. {@code correctOption} y
+     * {@code voided} nulos conservan el valor actual.
+     */
+    public record ChangeQuestionKey(Long teacherId, Long examId, int questionNumber, String correctOption,
+                                    Boolean voided, String reason) {
+    }
+
+    /** {@code count} versiones (2 a 4) barajando preguntas y/u opciones. */
+    public record GenerateVersions(Long teacherId, Long examId, int count, boolean shuffleQuestions,
+                                   boolean shuffleOptions) {
+    }
 }

@@ -10,6 +10,7 @@ import com.edusistem.core.exam.application.use_case.service.SubmissionBatchServi
 import com.edusistem.core.exam.application.use_case.service.SubmissionBatchWorker;
 import com.edusistem.core.exam.application.use_case.service.ExamContextLoader;
 import com.edusistem.core.exam.application.use_case.service.ExamDocumentImportService;
+import com.edusistem.core.exam.application.use_case.service.ExamQualityService;
 import com.edusistem.core.exam.application.use_case.service.ExamService;
 import com.edusistem.core.exam.application.use_case.service.SubmissionDetailsAssembler;
 import com.edusistem.core.exam.application.use_case.service.SubmissionProcessingService;
@@ -67,6 +68,12 @@ public class ExamBeanConfig {
                             CreateEvaluationUseCase createEvaluation, ExamContextLoader loader, OwnershipGuard guard,
                             RecordAuditUseCase audit) {
         return new ExamService(exams, evaluations, createEvaluation, loader, guard, audit);
+    }
+
+    @Bean
+    ExamQualityService examQualityService(ExamContextLoader loader, ExamRepositoryPort exams,
+                                          ExamSubmissionRepositoryPort submissions, RecordAuditUseCase audit) {
+        return new ExamQualityService(loader, exams, submissions, audit);
     }
 
     @Bean

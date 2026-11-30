@@ -100,8 +100,13 @@ public class ExamService implements ManageExamUseCase {
             throw new ConflictException("EXAM_HAS_SUBMISSIONS",
                     "The questions cannot change because answer sheets were already processed");
         }
+        int questionsBefore = ctx.exam().getNumberOfQuestions();
+        int optionsBefore = ctx.exam().optionCount();
         applyQuestions(ctx.exam(), ctx.evaluation(), command.questions());
         exams.save(ctx.exam());
+        if (questionsBefore != ctx.exam().getNumberOfQuestions() || optionsBefore != ctx.exam().optionCount()) {
+            exams.replaceVersions(command.examId(), List.of()); // las versiones ya no encajan con las preguntas nuevas
+        }
         audit.success(command.teacherId(), AuditAction.UPDATE, target(command.examId(), ctx.evaluation()),
                 "questions replaced (" + ctx.exam().getNumberOfQuestions() + ")");
         return get(command.teacherId(), command.examId());

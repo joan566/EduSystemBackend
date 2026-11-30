@@ -19,6 +19,9 @@ public interface ExamSubmissionRepositoryPort {
 
     Optional<ExamSubmission> findByExamIdAndStudentId(Long examId, Long studentId);
 
+    /** Todas las submissions del examen, con respuestas. */
+    List<ExamSubmission> findByExamId(Long examId);
+
     PageResult<ExamSubmissionSummary> findSummariesByExamId(Long examId, ExamSubmissionStatus status, PageQuery page);
 
     List<ExamSubmissionSummary> findSummariesByIds(Collection<Long> ids);

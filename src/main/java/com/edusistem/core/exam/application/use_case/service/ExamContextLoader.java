@@ -47,6 +47,11 @@ public class ExamContextLoader {
         return new ExamContext(exam, evaluation, period);
     }
 
+    /** Versiones del examen (vacía si tiene una sola). */
+    java.util.List<com.edusistem.core.exam.domain.entity.ExamVersion> versions(Long examId) {
+        return exams.findVersions(examId);
+    }
+
     GradingScale scaleOrNull(Long teachingPeriodId) {
         return configurations.findByTeachingPeriodId(teachingPeriodId)
                 .flatMap(c -> scales.findById(c.getGradingScaleId())).orElse(null);

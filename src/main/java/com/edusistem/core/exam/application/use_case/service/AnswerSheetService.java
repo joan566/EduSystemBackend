@@ -4,6 +4,7 @@ import com.edusistem.core.audit.domain.enums.AuditAction;
 import com.edusistem.core.audit.domain.inputports.RecordAuditUseCase;
 import com.edusistem.core.audit.domain.vo.AuditTarget;
 import com.edusistem.core.exam.application.use_case.service.ExamContextLoader.ExamContext;
+import com.edusistem.core.exam.domain.entity.ExamVersion;
 import com.edusistem.core.exam.domain.inputports.GenerateAnswerSheetUseCase;
 import com.edusistem.core.exam.domain.outputports.AnswerSheetRendererPort;
 import com.edusistem.core.exam.domain.vo.AnswerSheetData;
@@ -43,7 +44,19 @@ public class AnswerSheetService implements GenerateAnswerSheetUseCase {
         if (!studentGroups.existsActive(studentId, ctx.period().groupId())) {
             throw ResourceNotFoundException.of("Student", studentId);
         }
-        byte[] pdf = renderer.render(List.of(sheetFor(ctx, student)), includeQuestions ? bookletFor(ctx) : null);
+        List<ExamVersion> versions = loader.versions(examId);
+        ExamVersion version = null;
+        if (!versions.isEmpty()) {
+            List<Student> roster = students.findActiveByGroupId(ctx.period().groupId());
+            int index = 0;
+            for (int i = 0; i < roster.size(); i++) {
+                if (roster.get(i).getId().equals(studentId)) {
+                    index = i;
+                }
+            }
+            version = versions.get(index % versions.size());
+        }
+        byte[] pdf = renderer.render(List.of(sheetFor(ctx, student, version, includeQuestions)));
         audit.success(teacherId, AuditAction.EXPORT, target("AnswerSheet", examId, ctx,
                 AuditTarget.label(ctx.evaluation().getName(), student.getFirstName() + " " + student.getLastName())),
                 "student " + student.getStudentCode());
@@ -57,20 +70,34 @@ public class AnswerSheetService implements GenerateAnswerSheetUseCase {
         if (groupStudents.isEmpty()) {
             throw new BusinessRuleException("GROUP_HAS_NO_STUDENTS", "The group has no active students");
         }
-        byte[] pdf = renderer.render(groupStudents.stream().map(s -> sheetFor(ctx, s)).toList(),
-                includeQuestions ? bookletFor(ctx) : null);
+        // con versiones se alternan en el orden de la lista (A, B, C, A...), así los vecinos de pupitre difieren
+        List<ExamVersion> versions = loader.versions(examId);
+        List<AnswerSheetData> sheets = new java.util.ArrayList<>();
+        for (int i = 0; i < groupStudents.size(); i++) {
+            sheets.add(sheetFor(ctx, groupStudents.get(i),
+                    versions.isEmpty() ? null : versions.get(i % versions.size()), includeQuestions));
+        }
+        byte[] pdf = renderer.render(sheets);
         audit.success(teacherId, AuditAction.EXPORT, target("AnswerSheet", examId, ctx, ctx.evaluation().getName()),
                 groupStudents.size() + " sheets");
         return new PdfDocument("answer-sheets-exam" + examId + ".pdf", pdf);
     }
 
     @Override
-    public PdfDocument questionBooklet(Long teacherId, Long examId) {
+    public PdfDocument questionBooklet(Long teacherId, Long examId, String versionCode) {
         ExamContext ctx = readyContext(teacherId, examId);
-        byte[] pdf = renderer.renderBooklet(bookletFor(ctx));
+        ExamVersion version = null;
+        if (versionCode != null && !versionCode.isBlank()) {
+            String code = versionCode.trim().toUpperCase(java.util.Locale.ROOT);
+            version = loader.versions(examId).stream().filter(v -> v.getCode().equals(code)).findFirst()
+                    .orElseThrow(() -> new ResourceNotFoundException("EXAM_VERSION_NOT_FOUND",
+                            "The exam has no version " + code));
+        }
+        byte[] pdf = renderer.renderBooklet(bookletFor(ctx, version));
         audit.success(teacherId, AuditAction.EXPORT, target("QuestionBooklet", examId, ctx, ctx.evaluation().getName()),
-                ctx.evaluation().getName());
-        return new PdfDocument("questions-exam" + examId + ".pdf", pdf);
+                ctx.evaluation().getName() + (version == null ? "" : " (version " + version.getCode() + ")"));
+        return new PdfDocument("questions-exam" + examId + (version == null ? "" : "-" + version.getCode()) + ".pdf",
+                pdf);
     }
 
     private static AuditTarget target(String entityType, Long examId, ExamContext ctx, String label) {
@@ -85,17 +112,25 @@ public class AnswerSheetService implements GenerateAnswerSheetUseCase {
         return ctx;
     }
 
-    private static QuestionBookletData bookletFor(ExamContext ctx) {
-        var period = ctx.period();
-        return new QuestionBookletData(ctx.evaluation().getName(), period.subjectName(),
-                period.gradeName() + " " + period.groupName(), ctx.exam().getQuestions());
+    /** Con versiones, el nombre impreso lleva la versión: "Parcial 1 · Versión B". */
+    private static String examName(ExamContext ctx, ExamVersion version) {
+        return ctx.evaluation().getName() + (version == null ? "" : " · Versión " + version.getCode());
     }
 
-    private AnswerSheetData sheetFor(ExamContext ctx, Student student) {
+    private static QuestionBookletData bookletFor(ExamContext ctx, ExamVersion version) {
         var period = ctx.period();
-        return new AnswerSheetData(ctx.evaluation().getName(), period.subjectName(),
+        return new QuestionBookletData(examName(ctx, version), period.subjectName(),
+                period.gradeName() + " " + period.groupName(),
+                version == null ? ctx.exam().getQuestions() : version.printedQuestions(ctx.exam()));
+    }
+
+    private AnswerSheetData sheetFor(ExamContext ctx, Student student, ExamVersion version, boolean includeQuestions) {
+        var period = ctx.period();
+        return new AnswerSheetData(examName(ctx, version), period.subjectName(),
                 period.gradeName() + " " + period.groupName(), student.getLastName() + " " + student.getFirstName(),
-                student.getStudentCode(), QrPayload.encode(ctx.exam().getId(), student.getStudentCode()),
-                new AnswerSheetLayout(ctx.exam().getNumberOfQuestions(), ctx.exam().optionCount()));
+                student.getStudentCode(), QrPayload.encode(ctx.exam().getId(), student.getStudentCode(),
+                version == null ? null : version.getCode()),
+                new AnswerSheetLayout(ctx.exam().getNumberOfQuestions(), ctx.exam().optionCount()),
+                includeQuestions ? bookletFor(ctx, version) : null);
     }
 }

@@ -37,4 +37,7 @@ public class ExamQuestionEntity extends CreatedAtEntity {
 
     @Column(nullable = false, precision = 6, scale = 2)
     private BigDecimal points;
+
+    @Column(nullable = false)
+    private boolean voided;
 }

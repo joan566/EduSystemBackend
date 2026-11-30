@@ -65,16 +65,18 @@ public class ExamSubmissionController {
     @Operation(summary = "Sube y procesa la foto de una hoja de respuestas",
             description = "Lee el QR, identifica al estudiante, detecta las burbujas y calcula puntuación y nota. Si la imagen "
                     + "no puede leerse la submission queda en FAILED con su motivo. 'studentId' solo se usa si el QR no es legible; "
-                    + "'replace=true' permite reprocesar a un estudiante que ya tiene resultado.")
+                    + "'replace=true' permite reprocesar a un estudiante que ya tiene resultado. Si el examen tiene versiones y el QR "
+                    + "no es legible, 'versionCode' indica la versión de la hoja.")
     public SubmissionResponse upload(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable Long examId,
                                      @RequestPart("image") MultipartFile image,
                                      @RequestParam(required = false) Long studentId,
+                                     @RequestParam(required = false) String versionCode,
                                      @RequestParam(defaultValue = "false") boolean replace) throws IOException {
         if (image.isEmpty()) {
             throw new InvalidRequestException("INVALID_IMAGE", "The image is empty");
         }
         return SubmissionResponse.from(submit.submit(new SubmissionCommands.Submit(user.id(), examId, image.getBytes(),
-                image.getOriginalFilename(), studentId, replace)));
+                image.getOriginalFilename(), studentId, replace, null, versionCode)));
     }
 
     @PostMapping(value = "/batches", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

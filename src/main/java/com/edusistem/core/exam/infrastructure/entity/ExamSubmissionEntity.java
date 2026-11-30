@@ -63,4 +63,7 @@ public class ExamSubmissionEntity extends AuditableEntity {
 
     @Column(name = "processed_at")
     private LocalDateTime processedAt;
+
+    @Column(name = "version_code", length = 1)
+    private String versionCode;
 }

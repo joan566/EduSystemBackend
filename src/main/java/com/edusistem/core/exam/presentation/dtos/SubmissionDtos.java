@@ -57,7 +57,7 @@ public final class SubmissionDtos {
                                      BigDecimal finalGrade, boolean gradeOverridden, BigDecimal scaleMinimum,
                                      BigDecimal scaleMaximum,
                                      LocalDateTime submittedAt, LocalDateTime processedAt, boolean hasImage,
-                                     List<AnswerResponse> answers) {
+                                     List<AnswerResponse> answers, String versionCode) {
 
         public static SubmissionResponse from(SubmissionDetails d) {
             ExamSubmission s = d.submission();
@@ -67,7 +67,7 @@ public final class SubmissionDtos {
                     new StudentSummary(d.student().getId(), d.student().getStudentCode(), d.student().fullName()),
                     s.getStatus().name(), s.getStatusDetail(), s.getScore(), d.maximumScore(), s.getFinalGrade(),
                     s.isGradeOverridden(), d.scaleMinimum(), d.scaleMaximum(), s.getSubmittedAt(), s.getProcessedAt(), s.getImagePath() != null,
-                    answers);
+                    answers, s.getVersionCode());
         }
 
         private static AnswerResponse toAnswer(SubmissionDetails d, ExamAnswer a) {
