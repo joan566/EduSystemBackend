@@ -8,11 +8,13 @@ import com.edusistem.core.gradebook.application.contracts.EnrolledStudentLookup;
 import com.edusistem.core.gradebook.application.enrollment.DefaultEnrolledStudentLookup;
 import com.edusistem.core.gradebook.application.use_case.service.GradeAttachmentService;
 import com.edusistem.core.gradebook.application.use_case.service.GradebookService;
+import com.edusistem.core.gradebook.application.use_case.service.ReportCardService;
 import com.edusistem.core.gradebook.application.use_case.service.RubricService;
 import com.edusistem.core.gradebook.application.use_case.service.StudentObservationService;
 import com.edusistem.core.gradebook.domain.inputports.QueryGradebookUseCase;
 import com.edusistem.core.gradebook.domain.outputports.GradeAttachmentRepositoryPort;
 import com.edusistem.core.gradebook.domain.outputports.GradebookQueryPort;
+import com.edusistem.core.gradebook.domain.outputports.ReportCardRendererPort;
 import com.edusistem.core.gradebook.domain.outputports.RubricRepositoryPort;
 import com.edusistem.core.gradebook.domain.outputports.StudentObservationRepositoryPort;
 import com.edusistem.core.grading.domain.outputports.GradingConfigurationRepositoryPort;
@@ -21,6 +23,8 @@ import com.edusistem.core.shared.application.service.OwnershipGuard;
 import com.edusistem.core.shared.domain.outputports.FileStoragePort;
 import com.edusistem.core.student.domain.outputports.StudentGroupRepositoryPort;
 import com.edusistem.core.student.domain.outputports.StudentRepositoryPort;
+import java.time.Clock;
+import java.time.ZoneId;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -43,6 +47,15 @@ public class GradebookBeanConfig {
                                       EnrolledStudentLookup enrolledStudents, OwnershipGuard guard) {
         return new GradebookService(query, configurations, scales, categories, rubrics, attachments, observations,
                 enrolledStudents, guard);
+    }
+
+    @Bean
+    ReportCardService reportCardService(QueryGradebookUseCase gradebook, TeachingPeriodRepositoryPort teachingPeriods,
+                                        StudentRepositoryPort students, ReportCardRendererPort renderer,
+                                        OwnershipGuard guard, RecordAuditUseCase audit, Clock clock,
+                                        ZoneId schoolZoneId) {
+        return new ReportCardService(gradebook, teachingPeriods, students, renderer, guard, audit, clock,
+                schoolZoneId);
     }
 
     @Bean
