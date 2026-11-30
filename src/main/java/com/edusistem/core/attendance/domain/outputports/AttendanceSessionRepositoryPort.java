@@ -20,5 +20,8 @@ public interface AttendanceSessionRepositoryPort {
     /** La sesión más reciente (mayor id) de la clase en esa fecha. */
     Optional<AttendanceSessionView> findLatestViewByTeachingPeriodIdAndDate(Long teachingPeriodId, LocalDate date);
 
+    /** La sesión más reciente de la clase anterior a {@code date} (la de mayor fecha y, a igual fecha, mayor id). */
+    Optional<AttendanceSessionView> findLatestViewBefore(Long teachingPeriodId, LocalDate date);
+
     void deleteById(Long id);
 }

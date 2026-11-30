@@ -51,6 +51,11 @@ public class AttendanceSessionRepositoryAdapter implements AttendanceSessionRepo
     }
 
     @Override
+    public Optional<AttendanceSessionView> findLatestViewBefore(Long teachingPeriodId, LocalDate date) {
+        return repository.findViewsBefore(teachingPeriodId, date, PageRequest.of(0, 1)).stream().findFirst();
+    }
+
+    @Override
     public void deleteById(Long id) {
         repository.deleteById(id);
     }

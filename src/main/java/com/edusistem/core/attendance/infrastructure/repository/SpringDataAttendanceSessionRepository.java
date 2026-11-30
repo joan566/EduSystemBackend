@@ -35,4 +35,10 @@ public interface SpringDataAttendanceSessionRepository extends JpaRepository<Att
             order by s.id desc""")
     List<AttendanceSessionView> findViewsOnDate(@Param("teachingPeriodId") Long teachingPeriodId,
                                                 @Param("date") LocalDate date, Pageable pageable);
+
+    @Query(VIEW_SELECT + """
+            where e.teachingPeriodId = :teachingPeriodId and s.sessionDate < :date
+            order by s.sessionDate desc, s.id desc""")
+    List<AttendanceSessionView> findViewsBefore(@Param("teachingPeriodId") Long teachingPeriodId,
+                                                @Param("date") LocalDate date, Pageable pageable);
 }

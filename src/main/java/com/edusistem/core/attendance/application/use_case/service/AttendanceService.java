@@ -5,6 +5,7 @@ import com.edusistem.core.academic.domain.vo.TeachingPeriodView;
 import com.edusistem.core.attendance.application.use_case.dtos.AttendanceCommands;
 import com.edusistem.core.attendance.domain.entity.AttendanceRecord;
 import com.edusistem.core.attendance.domain.entity.AttendanceSession;
+import com.edusistem.core.attendance.domain.enums.AttendanceStatus;
 import com.edusistem.core.attendance.domain.inputports.ManageAttendanceUseCase;
 import com.edusistem.core.attendance.domain.outputports.AttendanceRecordRepositoryPort;
 import com.edusistem.core.attendance.domain.outputports.AttendanceSessionRepositoryPort;
@@ -127,6 +128,66 @@ public class AttendanceService implements ManageAttendanceUseCase {
                 target(session.sessionId(), session.teachingPeriodId(), session.name()),
                 toSave.size() + " record(s) saved");
         return details(session.sessionId());
+    }
+
+    @Override
+    @UseCaseTransactional
+    public AttendanceSessionDetails quickRecord(AttendanceCommands.QuickRecord command) {
+        guard.requireTeachingPeriod(command.teacherId(), command.teachingPeriodId());
+        if (command.sessionDate() == null) {
+            throw new InvalidRequestException("INVALID_SESSION_DATE", "sessionDate is required");
+        }
+        AttendanceStatus fallback = command.defaultStatus() != null ? command.defaultStatus() : AttendanceStatus.PRESENT;
+        TeachingPeriodView period = teachingPeriods.findViewById(command.teachingPeriodId()).orElseThrow();
+        List<Student> group = students.findActiveByGroupId(period.groupId());
+        if (group.isEmpty()) {
+            throw new InvalidRequestException("GROUP_HAS_NO_STUDENTS", "The group has no active students");
+        }
+
+        Long sessionId = sessions.findLatestViewByTeachingPeriodIdAndDate(command.teachingPeriodId(),
+                        command.sessionDate()).map(AttendanceSessionView::sessionId)
+                .orElseGet(() -> createSession(new AttendanceCommands.CreateSession(command.teacherId(),
+                        command.teachingPeriodId(), command.sessionDate(), null, null)).sessionId());
+        Set<Long> alreadyRecorded = records.findBySessionId(sessionId).stream()
+                .map(AttendanceRecord::getStudentId).collect(Collectors.toSet());
+        Map<Long, AttendanceRecord> previous = !command.copyFromPrevious() ? Map.of()
+                : sessions.findLatestViewBefore(command.teachingPeriodId(), command.sessionDate())
+                .map(s -> records.findBySessionId(s.sessionId()).stream()
+                        .collect(Collectors.toMap(AttendanceRecord::getStudentId, Function.identity())))
+                .orElse(Map.of());
+        Map<Long, AttendanceCommands.RecordInput> exceptions = new java.util.HashMap<>();
+        for (AttendanceCommands.RecordInput input : command.exceptions() == null
+                ? List.<AttendanceCommands.RecordInput>of() : command.exceptions()) {
+            if (input.studentId() == null || input.status() == null
+                    || exceptions.put(input.studentId(), input) != null) {
+                throw new InvalidRequestException("INVALID_RECORDS",
+                        "Each exception must appear once with a studentId and a status");
+            }
+        }
+
+        List<AttendanceCommands.RecordInput> toRecord = new ArrayList<>();
+        Set<Long> groupIds = new HashSet<>();
+        for (Student s : group) {
+            groupIds.add(s.getId());
+            AttendanceCommands.RecordInput exception = exceptions.get(s.getId());
+            if (exception != null) {
+                toRecord.add(exception);
+            } else if (!alreadyRecorded.contains(s.getId())) {
+                AttendanceRecord before = previous.get(s.getId());
+                toRecord.add(new AttendanceCommands.RecordInput(s.getId(),
+                        before != null ? before.getStatus() : fallback, null));
+            }
+        }
+        for (Long id : exceptions.keySet()) {
+            if (!groupIds.contains(id)) {
+                throw new InvalidRequestException("STUDENT_NOT_IN_GROUP",
+                        "Student " + id + " does not belong to the group of this session");
+            }
+        }
+        if (toRecord.isEmpty()) {
+            return details(sessionId);
+        }
+        return recordAttendance(new AttendanceCommands.RecordAttendance(command.teacherId(), sessionId, toRecord));
     }
 
     @Override

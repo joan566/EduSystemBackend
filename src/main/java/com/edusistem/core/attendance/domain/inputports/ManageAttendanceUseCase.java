@@ -16,6 +16,9 @@ public interface ManageAttendanceUseCase {
     /** Registra o corrige el estado de varios estudiantes (uno por estudiante y sesión). */
     AttendanceSessionDetails recordAttendance(AttendanceCommands.RecordAttendance command);
 
+    /** Asistencia de todo el grupo en un paso; ver {@link AttendanceCommands.QuickRecord}. */
+    AttendanceSessionDetails quickRecord(AttendanceCommands.QuickRecord command);
+
     /** Solo si aún no tiene registros. */
     void delete(Long teacherId, Long sessionId);
 

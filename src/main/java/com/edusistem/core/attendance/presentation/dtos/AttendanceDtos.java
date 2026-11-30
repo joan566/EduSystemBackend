@@ -29,6 +29,12 @@ public final class AttendanceDtos {
     public record RecordAttendanceRequest(@NotEmpty @Valid List<RecordRequest> records) {
     }
 
+    /** Todos presentes (o {@code defaultStatus}) salvo {@code exceptions}; ver POST /attendance-sessions/quick. */
+    public record QuickAttendanceRequest(@NotNull Long teachingPeriodId, @NotNull LocalDate sessionDate,
+                                         AttendanceStatus defaultStatus, Boolean copyFromPrevious,
+                                         @Valid @Size(max = 200) List<RecordRequest> exceptions) {
+    }
+
     public record SessionResponse(Long id, Long evaluationId, Long teachingPeriodId, String name, LocalDate sessionDate,
                                   BigDecimal maximumScore) {
 

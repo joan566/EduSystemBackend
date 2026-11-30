@@ -3,6 +3,7 @@ package com.edusistem.core.attendance.presentation.controllers;
 import com.edusistem.core.attendance.application.use_case.dtos.AttendanceCommands;
 import com.edusistem.core.attendance.domain.inputports.ManageAttendanceUseCase;
 import com.edusistem.core.attendance.presentation.dtos.AttendanceDtos.CreateSessionRequest;
+import com.edusistem.core.attendance.presentation.dtos.AttendanceDtos.QuickAttendanceRequest;
 import com.edusistem.core.attendance.presentation.dtos.AttendanceDtos.RecordAttendanceRequest;
 import com.edusistem.core.attendance.presentation.dtos.AttendanceDtos.SessionDetailResponse;
 import com.edusistem.core.attendance.presentation.dtos.AttendanceDtos.SessionResponse;
@@ -13,6 +14,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
+import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -45,6 +47,20 @@ public class AttendanceController {
                                   @Valid @RequestBody CreateSessionRequest request) {
         return SessionResponse.from(attendance.createSession(new AttendanceCommands.CreateSession(user.id(),
                 request.teachingPeriodId(), request.sessionDate(), request.name(), request.maximumScore())));
+    }
+
+    @PostMapping("/quick")
+    @Operation(summary = "Toma la asistencia del día en un paso: usa o crea la sesión de la fecha y marca a todo el "
+            + "grupo con defaultStatus (PRESENT por defecto) o, con copyFromPrevious, como en la sesión anterior; "
+            + "solo hay que enviar las excepciones. Los registros ya tomados ese día se conservan")
+    public SessionDetailResponse quick(@AuthenticationPrincipal AuthenticatedUser user,
+                                       @Valid @RequestBody QuickAttendanceRequest request) {
+        var exceptions = request.exceptions() == null ? List.<AttendanceCommands.RecordInput>of()
+                : request.exceptions().stream()
+                .map(r -> new AttendanceCommands.RecordInput(r.studentId(), r.status(), r.observation())).toList();
+        return SessionDetailResponse.from(attendance.quickRecord(new AttendanceCommands.QuickRecord(user.id(),
+                request.teachingPeriodId(), request.sessionDate(), request.defaultStatus(),
+                Boolean.TRUE.equals(request.copyFromPrevious()), exceptions)));
     }
 
     @GetMapping
