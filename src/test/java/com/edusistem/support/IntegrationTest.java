@@ -65,6 +65,7 @@ public abstract class IntegrationTest {
         registry.add("edusistem.security.jwt.secret", () -> "test-secret-test-secret-test-secret-1234");
         // aíslan los tests del .env local del desarrollador (p. ej. MAIL_ENABLED=true enviaría correos reales)
         registry.add("edusistem.mail.enabled", () -> "false");
+        registry.add("edusistem.ai.enabled", () -> "false");
         registry.add("edusistem.security.jwt.expiration-seconds", () -> "3600");
         registry.add("edusistem.cors.allowed-origins", () -> "http://localhost:3000,https://*.edusistem.test");
         Path storage = Files.createTempDirectory("edusistem-test-storage");

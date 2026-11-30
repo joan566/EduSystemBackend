@@ -91,6 +91,14 @@ edusistem:
     resend:
       api-key: ${RESEND_API_KEY:}
       from: ${RESEND_FROM:}
+  # Asistente de IA (Claude) para borradores de observaciones, preguntas y rúbricas. Apagado por defecto.
+  # Los datos enviados no incluyen nombres, códigos ni documentos de los estudiantes.
+  ai:
+    enabled: ${AI_ENABLED:false}
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: ${AI_MODEL:claude-opus-5-5}
+    timeout: ${AI_TIMEOUT:90s}
+    base-url: ${AI_BASE_URL:}
   password-reset:
     code-ttl-minutes: 15
     max-attempts: 5

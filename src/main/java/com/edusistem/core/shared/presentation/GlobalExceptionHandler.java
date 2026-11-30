@@ -6,6 +6,7 @@ import com.edusistem.core.shared.domain.exceptions.DomainException;
 import com.edusistem.core.shared.domain.exceptions.ForbiddenException;
 import com.edusistem.core.shared.domain.exceptions.InvalidRequestException;
 import com.edusistem.core.shared.domain.exceptions.ResourceNotFoundException;
+import com.edusistem.core.shared.domain.exceptions.ServiceUnavailableException;
 import com.edusistem.core.shared.domain.exceptions.TooManyRequestsException;
 import com.edusistem.core.shared.domain.exceptions.UnauthorizedException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -52,6 +53,7 @@ public class GlobalExceptionHandler {
             case ForbiddenException e -> HttpStatus.FORBIDDEN;
             case InvalidRequestException e -> HttpStatus.BAD_REQUEST;
             case BusinessRuleException e -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case ServiceUnavailableException e -> HttpStatus.SERVICE_UNAVAILABLE;
             default -> HttpStatus.BAD_REQUEST;
         };
         log.debug("Domain exception {} at {}: {}", ex.getCode(), request.getRequestURI(), ex.getMessage());
