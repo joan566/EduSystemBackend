@@ -12,6 +12,7 @@ import com.edusistem.core.exam.domain.vo.BubbleReading;
 import com.edusistem.core.exam.domain.vo.DetectedAnswer;
 import com.edusistem.core.exam.domain.vo.OmrThresholds;
 import com.edusistem.core.exam.domain.vo.QrPayload;
+import com.edusistem.core.exam.domain.vo.SheetScan;
 import com.edusistem.core.exam.infrastructure.adapter.omr.AnswerSheetProcessorAdapter;
 import com.edusistem.core.exam.infrastructure.adapter.pdf.PdfAnswerSheetRenderer;
 import com.edusistem.support.SheetImages;
@@ -131,6 +132,30 @@ class AnswerSheetProcessingTest {
 
         assertThat(answers.get(0).status()).isEqualTo(AnswerDetectionStatus.MULTIPLE_MARK);
         assertThat(answers.get(1)).matches(a -> a.status() == AnswerDetectionStatus.MARKED && "B".equals(a.selectedOption()));
+    }
+
+    @Test
+    void scanDecodesOnceAndReturnsTheQrAndTheReading() {
+        SheetScan scan = PROCESSOR.scan(SheetImages.png(answeredSheet()), LAYOUT);
+        assertThat(scan.qrText()).isEqualTo(QR);
+        assertThat(scan.isReadable()).isTrue();
+        assertThat(CLASSIFIER.classify(scan.requireReading()).get(0).selectedOption()).isEqualTo("A");
+    }
+
+    @Test
+    void scanOfAPageWithoutMarkersKeepsTheReasonInsteadOfThrowing() {
+        BufferedImage blank = new BufferedImage(800, 1100, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = blank.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, 800, 1100);
+        g.dispose();
+
+        SheetScan scan = PROCESSOR.scan(SheetImages.png(blank), LAYOUT);
+
+        assertThat(scan.qrText()).isNull();
+        assertThat(scan.isReadable()).isFalse();
+        assertThat(scan.readErrorCode()).isEqualTo("SHEET_NOT_DETECTED");
+        assertThatThrownBy(scan::requireReading).isInstanceOf(AnswerSheetProcessingException.class);
     }
 
     @Test

@@ -5,7 +5,6 @@ import com.edusistem.core.exam.domain.entity.Exam;
 import com.edusistem.core.exam.domain.entity.SubmissionBatch;
 import com.edusistem.core.exam.domain.entity.SubmissionBatchPage;
 import com.edusistem.core.exam.domain.enums.BatchPageOutcome;
-import com.edusistem.core.exam.domain.exceptions.AnswerSheetProcessingException;
 import com.edusistem.core.exam.domain.inputports.ProcessSubmissionBatchUseCase;
 import com.edusistem.core.exam.domain.inputports.SubmitAnswerSheetUseCase;
 import com.edusistem.core.exam.domain.outputports.AnswerSheetProcessorPort;
@@ -14,6 +13,7 @@ import com.edusistem.core.exam.domain.outputports.ScannedPdfPort;
 import com.edusistem.core.exam.domain.outputports.SubmissionBatchRepositoryPort;
 import com.edusistem.core.exam.domain.vo.AnswerSheetLayout;
 import com.edusistem.core.exam.domain.vo.QrPayload;
+import com.edusistem.core.exam.domain.vo.SheetScan;
 import com.edusistem.core.shared.domain.exceptions.DomainException;
 import com.edusistem.core.shared.domain.outputports.FileStoragePort;
 import java.io.IOException;
@@ -108,13 +108,14 @@ public class SubmissionBatchWorker implements ProcessSubmissionBatchUseCase {
     private void processPage(SubmissionBatch batch, AnswerSheetLayout layout, Map<String, Integer> pageByStudentCode,
                              int page, byte[] image) {
         SubmissionBatchPage result = SubmissionBatchPage.builder().batchId(batch.getId()).pageNumber(page).build();
-        if (resolveWithoutSubmission(batch, layout, pageByStudentCode, page, image, result)) {
+        SheetScan scan = scanOrReject(image, layout, result);
+        if (scan == null || resolveWithoutSubmission(scan, pageByStudentCode, page, result)) {
             batches.savePage(result);
             return;
         }
         try {
             recorder.submitAndRecord(new SubmissionCommands.Submit(batch.getTeacherId(), batch.getExamId(), image,
-                    pageFileName(batch.getFileName(), page), null, batch.isReplaceExisting()), result);
+                    pageFileName(batch.getFileName(), page), null, batch.isReplaceExisting(), scan), result);
         } catch (DomainException e) {
             batches.savePage(rejected(result, e.getCode(), e.getMessage()));
         } catch (RuntimeException e) {
@@ -123,26 +124,29 @@ public class SubmissionBatchWorker implements ProcessSubmissionBatchUseCase {
         }
     }
 
-    /**
-     * Resuelve las páginas que no llegan a calificarse (ilegible, sin QR, no es hoja, duplicada) y devuelve true;
-     * si hay que calificarla, deja el código del estudiante en {@code result} y devuelve false.
-     */
-    private boolean resolveWithoutSubmission(SubmissionBatch batch, AnswerSheetLayout layout,
-                                             Map<String, Integer> pageByStudentCode, int page, byte[] image,
-                                             SubmissionBatchPage result) {
+    /** Analiza la página una sola vez (QR + burbujas); nulo si no es una imagen utilizable (la deja rechazada). */
+    private SheetScan scanOrReject(byte[] image, AnswerSheetLayout layout, SubmissionBatchPage result) {
         if (image == null) {
             rejected(result, "PAGE_UNREADABLE", "The page could not be converted to an image");
-            return true;
+            return null;
         }
-        String qrText;
         try {
-            qrText = processor.readQrCode(image).orElse(null);
+            return processor.scan(image, layout);
         } catch (DomainException e) {
             rejected(result, e.getCode(), e.getMessage());
-            return true;
+            return null;
         }
-        if (qrText == null) {
-            if (!looksLikeAnswerSheet(image, layout)) {
+    }
+
+    /**
+     * Resuelve las páginas que no llegan a calificarse (sin QR, no es hoja, duplicada) y devuelve true; si hay que
+     * calificarla, deja el código del estudiante en {@code result} y devuelve false.
+     */
+    private boolean resolveWithoutSubmission(SheetScan scan, Map<String, Integer> pageByStudentCode, int page,
+                                             SubmissionBatchPage result) {
+        if (scan.qrText() == null) {
+            // sin QR ni marcadores de esquina no es una hoja (p. ej. el cuadernillo o una página en blanco)
+            if (!scan.isReadable()) {
                 result.setOutcome(BatchPageOutcome.SKIPPED);
                 result.setMessage("The page is not an answer sheet");
             } else {
@@ -151,7 +155,7 @@ public class SubmissionBatchWorker implements ProcessSubmissionBatchUseCase {
             }
             return true;
         }
-        String studentCode = studentCodeOrNull(qrText);
+        String studentCode = studentCodeOrNull(scan.qrText());
         result.setStudentCode(studentCode);
         if (studentCode != null) {
             Integer firstPage = pageByStudentCode.putIfAbsent(studentCode, page);
@@ -162,16 +166,6 @@ public class SubmissionBatchWorker implements ProcessSubmissionBatchUseCase {
             }
         }
         return false;
-    }
-
-    /** Sin QR: si tampoco hay marcadores de esquina, no es una hoja (p. ej. el cuadernillo o una página en blanco). */
-    private boolean looksLikeAnswerSheet(byte[] image, AnswerSheetLayout layout) {
-        try {
-            processor.readBubbles(image, layout);
-            return true;
-        } catch (AnswerSheetProcessingException e) {
-            return false;
-        }
     }
 
     private static String studentCodeOrNull(String qrText) {

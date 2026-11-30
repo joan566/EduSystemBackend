@@ -4,6 +4,7 @@ import com.edusistem.core.exam.domain.exceptions.AnswerSheetProcessingException;
 import com.edusistem.core.exam.domain.outputports.AnswerSheetProcessorPort;
 import com.edusistem.core.exam.domain.vo.AnswerSheetLayout;
 import com.edusistem.core.exam.domain.vo.BubbleReading;
+import com.edusistem.core.exam.domain.vo.SheetScan;
 import com.edusistem.core.shared.domain.exceptions.InvalidRequestException;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -13,6 +14,8 @@ import java.util.Optional;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
@@ -22,6 +25,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class AnswerSheetProcessorAdapter implements AnswerSheetProcessorPort {
 
+    private static final Logger log = LoggerFactory.getLogger(AnswerSheetProcessorAdapter.class);
     private static final int WORKING_SIZE = 2000;
     /**
      * Máximo de píxeles que se aceptan decodificar (~50 MP, más que una foto de móvil a resolución completa). Una
@@ -35,6 +39,25 @@ public class AnswerSheetProcessorAdapter implements AnswerSheetProcessorPort {
 
     @Override
     public Optional<String> readQrCode(byte[] image) {
+        return qrReader.read(decodeOrReject(image));
+    }
+
+    @Override
+    public SheetScan scan(byte[] image, AnswerSheetLayout layout) {
+        BufferedImage decoded = decodeOrReject(image);
+        String qr = qrReader.read(decoded).orElse(null);
+        try {
+            return SheetScan.read(qr, readBubbles(decoded, layout));
+        } catch (AnswerSheetProcessingException e) {
+            return SheetScan.unreadable(qr, e);
+        } catch (RuntimeException e) {
+            log.error("Unexpected error reading the bubbles of an answer sheet", e);
+            return SheetScan.unreadable(qr, new AnswerSheetProcessingException("SHEET_READ_ERROR",
+                    "Unexpected error while processing the image"));
+        }
+    }
+
+    private static BufferedImage decodeOrReject(byte[] image) {
         if (tooLarge(image)) {
             throw new InvalidRequestException("IMAGE_TOO_LARGE",
                     "The image resolution is too high; the maximum is " + MAX_PIXELS / 1_000_000 + " megapixels");
@@ -43,7 +66,7 @@ public class AnswerSheetProcessorAdapter implements AnswerSheetProcessorPort {
         if (decoded == null) {
             throw new InvalidRequestException("INVALID_IMAGE", "The file could not be decoded as an image");
         }
-        return qrReader.read(decoded);
+        return decoded;
     }
 
     @Override
@@ -55,6 +78,10 @@ public class AnswerSheetProcessorAdapter implements AnswerSheetProcessorPort {
         if (decoded == null) {
             throw new AnswerSheetProcessingException("IMAGE_UNREADABLE", "The file could not be decoded as an image");
         }
+        return readBubbles(decoded, layout);
+    }
+
+    private BubbleReading readBubbles(BufferedImage decoded, AnswerSheetLayout layout) {
         GrayImage gray = GrayImage.from(decoded, WORKING_SIZE);
         Homography homography = sheetDetector.detect(gray, layout);
         return new BubbleReading(bubbleReader.read(gray, homography, layout));

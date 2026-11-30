@@ -21,6 +21,7 @@ import com.edusistem.core.exam.domain.vo.BubbleReading;
 import com.edusistem.core.exam.domain.vo.DetectedAnswer;
 import com.edusistem.core.exam.domain.vo.ImageFormat;
 import com.edusistem.core.exam.domain.vo.QrPayload;
+import com.edusistem.core.exam.domain.vo.SheetScan;
 import com.edusistem.core.exam.domain.vo.SubmissionDetails;
 import com.edusistem.core.grading.domain.entity.GradingScale;
 import com.edusistem.core.shared.application.transaction.UseCaseTransactional;
@@ -86,13 +87,17 @@ public class SubmissionProcessingService implements SubmitAnswerSheetUseCase {
         Exam exam = ctx.exam();
         String qrText = null;
         Student student;
+        SheetScan scan;
         try {
             requireImage(command.image());
             if (!exam.isReady()) {
                 throw new BusinessRuleException("EXAM_NOT_READY", "The exam questions are not fully defined");
             }
             loader.requireScale(ctx.evaluation().getTeachingPeriodId());
-            qrText = processor.readQrCode(command.image()).orElse(null);
+            // una sola decodificación para QR y burbujas; el lote ya trae el análisis de la página
+            scan = command.scan() != null ? command.scan()
+                    : processor.scan(command.image(), new AnswerSheetLayout(exam.getNumberOfQuestions(), exam.optionCount()));
+            qrText = scan.qrText();
             student = identifyStudent(command, ctx, qrText);
         } catch (DomainException e) {
             audit.failure(command.teacherId(), AuditAction.EXAM_PROCESSED, ExamService.target(command.examId(), ctx.evaluation()),
@@ -121,8 +126,7 @@ public class SubmissionProcessingService implements SubmitAnswerSheetUseCase {
 
         try {
             GradingScale scale = loader.requireScale(ctx.evaluation().getTeachingPeriodId());
-            BubbleReading reading = processor.readBubbles(command.image(),
-                    new AnswerSheetLayout(exam.getNumberOfQuestions(), exam.optionCount()));
+            BubbleReading reading = scan.requireReading();
             applyReading(submission, exam, scale, ctx.evaluation().getMaximumScore(), classifier.classify(reading), now);
         } catch (AnswerSheetProcessingException e) {
             submission.markFailed(e.getMessage(), now);
