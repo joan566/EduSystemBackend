@@ -92,6 +92,48 @@ class AnswerSheetProcessingTest {
     }
 
     @Test
+    void readsACompleteGrayPencilMark() {
+        BufferedImage image = blankSheet();
+        SheetImages.fill(image, LAYOUT, DPI, 1, 1, 5.0, 150);
+
+        List<DetectedAnswer> answers = CLASSIFIER.classify(PROCESSOR.readBubbles(SheetImages.png(image), LAYOUT));
+
+        assertThat(answers.get(0).status()).isEqualTo(AnswerDetectionStatus.MARKED);
+        assertThat(answers.get(0).selectedOption()).isEqualTo("B");
+        assertThat(answers.subList(1, answers.size()))
+                .allMatch(a -> a.status() == AnswerDetectionStatus.EMPTY && a.selectedOption() == null);
+    }
+
+    @Test
+    void aRowWithEveryOptionFilledIsAMultipleMarkNotAnEmptyAnswer() {
+        BufferedImage image = blankSheet();
+        for (int o = 0; o < 4; o++) {
+            SheetImages.mark(image, LAYOUT, DPI, 2, o);
+        }
+
+        List<DetectedAnswer> answers = CLASSIFIER.classify(PROCESSOR.readBubbles(SheetImages.png(image), LAYOUT));
+
+        assertThat(answers.get(1).status()).isEqualTo(AnswerDetectionStatus.MULTIPLE_MARK);
+        assertThat(answers.get(1).selectedOption()).isNull();
+    }
+
+    @Test
+    void bothOptionsOfATwoOptionQuestionAreAMultipleMark() {
+        AnswerSheetLayout trueFalse = new AnswerSheetLayout(10, 2);
+        byte[] sheet = new PdfAnswerSheetRenderer().render(List.of(new AnswerSheetData("V/F", "Ciencias", "10° A",
+                "Pérez Ana", "EST-000123", QR, trueFalse)));
+        BufferedImage image = SheetImages.render(sheet, 0, DPI);
+        SheetImages.mark(image, trueFalse, DPI, 1, 0);
+        SheetImages.mark(image, trueFalse, DPI, 1, 1);
+        SheetImages.mark(image, trueFalse, DPI, 2, 1);
+
+        List<DetectedAnswer> answers = CLASSIFIER.classify(PROCESSOR.readBubbles(SheetImages.png(image), trueFalse));
+
+        assertThat(answers.get(0).status()).isEqualTo(AnswerDetectionStatus.MULTIPLE_MARK);
+        assertThat(answers.get(1)).matches(a -> a.status() == AnswerDetectionStatus.MARKED && "B".equals(a.selectedOption()));
+    }
+
+    @Test
     void readsAnswersFromAnUpsideDownPhotoWithShadowNoiseAndBlur() {
         BufferedImage photo = SheetImages.photo(SheetImages.rotate180(answeredSheet()), 0, 0.8);
         assertReadsExpectedAnswers(SheetImages.jpeg(photo));

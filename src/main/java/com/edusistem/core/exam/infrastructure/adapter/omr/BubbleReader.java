@@ -12,10 +12,21 @@ import java.util.Arrays;
 final class BubbleReader {
 
     private static final double INNER_RADIUS_FACTOR = 0.70;
-    private static final double DARK_FACTOR = 0.62;
+    private static final double DARK_FACTOR = 0.70;
     private static final double MIN_PAPER_LEVEL = 70;
 
+    /**
+     * Tinta máxima que puede dejar la letra impresa dentro de una burbuja vacía. Si el mínimo de la fila es mayor, no
+     * es tinta impresa sino que el estudiante rellenó todas las opciones: restarlo entero borraría la marca múltiple.
+     */
+    static final double MAX_PRINTED_INK = 0.15;
+
     double[][] read(GrayImage image, Homography homography, AnswerSheetLayout layout) {
+        return compensatePrintedInk(measure(image, homography, layout));
+    }
+
+    /** Relleno bruto de cada burbuja (incluye la tinta de la letra impresa). */
+    double[][] measure(GrayImage image, Homography homography, AnswerSheetLayout layout) {
         double[][] fills = new double[layout.numberOfQuestions()][layout.optionCount()];
         double paperSum = 0;
         int paperCount = 0;
@@ -30,6 +41,20 @@ final class BubbleReader {
         }
         if (paperSum / paperCount < MIN_PAPER_LEVEL) {
             throw new AnswerSheetProcessingException("IMAGE_TOO_DARK", "The image is too dark to read the answer sheet");
+        }
+        return fills;
+    }
+
+    /**
+     * Resta a cada pregunta la tinta impresa común a todas sus burbujas (la burbuja menos rellena), con un tope de
+     * {@link #MAX_PRINTED_INK} para que una fila con todas las opciones rellenas siga leyéndose como marca múltiple.
+     */
+    static double[][] compensatePrintedInk(double[][] fills) {
+        for (double[] questionFills : fills) {
+            double baseline = Math.min(MAX_PRINTED_INK, Arrays.stream(questionFills).min().orElse(0));
+            for (int o = 0; o < questionFills.length; o++) {
+                questionFills[o] = Math.max(0, questionFills[o] - baseline);
+            }
         }
         return fills;
     }

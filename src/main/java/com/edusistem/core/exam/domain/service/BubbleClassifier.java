@@ -17,13 +17,15 @@ import java.util.List;
  */
 public final class BubbleClassifier {
 
-    /** Relleno a partir del cual una marca se considera plenamente segura. */
+    /** Relleno a partir del cual una marca se considera plenamente segura (nunca por debajo de markThreshold). */
     private static final double FULL_MARK = 0.60;
 
     private final OmrThresholds thresholds;
+    private final double fullMark;
 
     public BubbleClassifier(OmrThresholds thresholds) {
         this.thresholds = thresholds;
+        this.fullMark = Math.max(FULL_MARK, thresholds.markThreshold());
     }
 
     public List<DetectedAnswer> classify(BubbleReading reading) {
@@ -58,9 +60,9 @@ public final class BubbleClassifier {
                     Math.min(best / thresholds.markThreshold(), thresholds.reviewConfidence() - 0.01));
         }
         if (second >= thresholds.markThreshold()) {
-            return answer(questionNumber, null, AnswerDetectionStatus.MULTIPLE_MARK, Math.min(1, second / FULL_MARK));
+            return answer(questionNumber, null, AnswerDetectionStatus.MULTIPLE_MARK, Math.min(1, second / fullMark));
         }
-        double confidence = Math.min(1, best / FULL_MARK) * (1 - second / best);
+        double confidence = Math.min(1, best / fullMark) * (1 - second / best);
         AnswerDetectionStatus status = confidence >= thresholds.reviewConfidence()
                 ? AnswerDetectionStatus.MARKED : AnswerDetectionStatus.REVIEW_REQUIRED;
         return answer(questionNumber, letter, status, confidence);

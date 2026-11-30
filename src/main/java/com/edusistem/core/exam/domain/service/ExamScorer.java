@@ -21,6 +21,10 @@ public final class ExamScorer {
         BigDecimal score = BigDecimal.ZERO;
         for (ExamAnswer answer : answers) {
             ExamQuestion question = byId.get(answer.getQuestionId());
+            if (question == null) {
+                throw new IllegalStateException("Answer " + answer.getId() + " refers to question "
+                        + answer.getQuestionId() + ", which is not part of the exam");
+            }
             answer.setCorrect(evaluate(question, answer));
             if (Boolean.TRUE.equals(answer.getCorrect())) {
                 score = score.add(question.getPoints());
@@ -36,6 +40,10 @@ public final class ExamScorer {
             return answer.getSelectedOption() != null && answer.getSelectedOption().equals(question.getCorrectOption());
         }
         if (status == AnswerDetectionStatus.MARKED) {
+            if (answer.getSelectedOption() == null) {
+                throw new IllegalStateException("Question " + question.getQuestionNumber()
+                        + " is MARKED but has no selected option");
+            }
             return answer.getSelectedOption().equals(question.getCorrectOption());
         }
         return null; // EMPTY, MULTIPLE_MARK, REVIEW_REQUIRED: no evaluable, aporta 0 puntos

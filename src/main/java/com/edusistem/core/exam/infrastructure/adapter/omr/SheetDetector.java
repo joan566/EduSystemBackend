@@ -45,7 +45,7 @@ final class SheetDetector {
     private List<Blob> findSolidSquares(GrayImage image) {
         int w = image.width;
         int h = image.height;
-        boolean[] dark = binarize(image);
+        boolean[] dark = removeThinConnections(binarize(image), w, h);
         int maxDim = Math.max(w, h);
         int minSide = Math.max(10, (int) (0.006 * maxDim));
         int maxSide = (int) (0.25 * maxDim);
@@ -95,7 +95,8 @@ final class SheetDetector {
             int bw = maxX - minX + 1;
             int bh = maxY - minY + 1;
             double aspect = bw / (double) bh;
-            if (bw < minSide || bh < minSide || bw > maxSide || bh > maxSide || aspect < 0.6 || aspect > 1.67
+            // Perspective can stretch a square marker into a noticeably rectangular component.
+            if (bw < minSide || bh < minSide || bw > maxSide || bh > maxSide || aspect < 0.4 || aspect > 2.5
                     || area < 0.45 * bw * bh) {
                 continue;
             }
@@ -106,6 +107,50 @@ final class SheetDetector {
         }
         blobs.sort(Comparator.comparingInt(Blob::area).reversed());
         return blobs.size() > MAX_CANDIDATES ? new ArrayList<>(blobs.subList(0, MAX_CANDIDATES)) : blobs;
+    }
+
+    /** Separates corner markers joined to thin scan borders before connected-component labeling. */
+    private static boolean[] removeThinConnections(boolean[] image, int width, int height) {
+        int radius = 2;
+        boolean[] filtered = morph(image, width, height, radius, true, true);
+        filtered = morph(filtered, width, height, radius, true, false);
+        filtered = morph(filtered, width, height, radius, false, true);
+        return morph(filtered, width, height, radius, false, false);
+    }
+
+    private static boolean[] morph(boolean[] image, int width, int height, int radius, boolean erode,
+                                   boolean horizontal) {
+        boolean[] result = new boolean[image.length];
+        int lineLength = horizontal ? width : height;
+        int lineCount = horizontal ? height : width;
+        int windowSize = 2 * radius + 1;
+        for (int line = 0; line < lineCount; line++) {
+            int count = 0;
+            int initialEnd = Math.min(lineLength - 1, radius);
+            for (int i = 0; i <= initialEnd; i++) {
+                if (image[index(i, line, width, horizontal)]) {
+                    count++;
+                }
+            }
+            for (int position = 0; position < lineLength; position++) {
+                boolean fullWindow = position >= radius && position < lineLength - radius;
+                result[index(position, line, width, horizontal)] = erode
+                        ? fullWindow && count == windowSize : count > 0;
+                int leaving = position - radius;
+                int entering = position + radius + 1;
+                if (leaving >= 0 && image[index(leaving, line, width, horizontal)]) {
+                    count--;
+                }
+                if (entering < lineLength && image[index(entering, line, width, horizontal)]) {
+                    count++;
+                }
+            }
+        }
+        return result;
+    }
+
+    private static int index(int position, int line, int width, boolean horizontal) {
+        return horizontal ? line * width + position : position * width + line;
     }
 
     /** Umbral adaptativo con imagen integral: oscuro si es claramente más oscuro que su vecindario. */
