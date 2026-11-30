@@ -58,6 +58,12 @@ public class GradingScale {
         return minimumValue.add(clamped.multiply(range)).setScale(2, RoundingMode.HALF_UP);
     }
 
+    /** Inversa de {@link #fromFraction}: fracción de logro (0..1) que representa una nota de la escala. */
+    public BigDecimal toFraction(BigDecimal grade) {
+        BigDecimal range = maximumValue.subtract(minimumValue);
+        return grade.subtract(minimumValue).divide(range, MathContext.DECIMAL64).max(BigDecimal.ZERO).min(BigDecimal.ONE);
+    }
+
     /** Convierte una puntuación bruta sobre {@code maximumScore} a la escala. */
     public BigDecimal convert(BigDecimal rawScore, BigDecimal maximumScore) {
         if (maximumScore.signum() <= 0) {

@@ -63,10 +63,11 @@ public class PeriodGradeService implements CalculatePeriodGradeUseCase {
                 .collect(Collectors.groupingBy(EvaluationResult::studentId));
 
         List<StudentPeriodGrade> grades = students.findActiveByGroupId(period.groupId()).stream().map(student -> {
-            var result = PeriodGradeCalculator.calculate(configuration, scale,
-                    byStudent.getOrDefault(student.getId(), List.of()), categoryNames);
+            List<EvaluationResult> studentResults = byStudent.getOrDefault(student.getId(), List.of());
+            var result = PeriodGradeCalculator.calculate(configuration, scale, studentResults, categoryNames);
+            int pending = (int) studentResults.stream().filter(EvaluationResult::pending).count();
             return new StudentPeriodGrade(student.getId(), student.getStudentCode(), fullName(student),
-                    result.categories(), result.periodGrade());
+                    result.categories(), result.periodGrade(), pending);
         }).toList();
         return new PeriodGradeReport(teachingPeriodId, scale, configuration.getPassingGrade(), grades);
     }

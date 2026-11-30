@@ -67,16 +67,19 @@ public final class GradingDtos {
         }
     }
 
-    /** {@code passing}: aprobado/reprobado según la nota mínima; nulo si la clase no la define. */
+    /**
+     * {@code passing}: aprobado/reprobado según la nota mínima; nulo si la clase no la define.
+     * {@code pendingEvaluations} &gt; 0: la nota es provisional (hay hojas de examen en revisión o con lectura fallida).
+     */
     public record StudentPeriodGradeResponse(Long studentId, String studentCode, String studentName,
                                              List<CategoryBreakdownResponse> categories, BigDecimal periodGrade,
-                                             Boolean passing) {
+                                             Boolean passing, int pendingEvaluations) {
 
         static StudentPeriodGradeResponse from(StudentPeriodGrade g, BigDecimal passingGrade) {
             return new StudentPeriodGradeResponse(g.studentId(), g.studentCode(), g.studentName(),
                     g.categories().stream().map(CategoryBreakdownResponse::from).toList(), g.periodGrade(),
                     passingGrade == null || g.periodGrade() == null ? null
-                            : g.periodGrade().compareTo(passingGrade) >= 0);
+                            : g.periodGrade().compareTo(passingGrade) >= 0, g.pendingEvaluations());
         }
     }
 

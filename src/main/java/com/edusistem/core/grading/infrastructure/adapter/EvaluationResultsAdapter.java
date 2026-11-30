@@ -11,13 +11,15 @@ import org.springframework.stereotype.Component;
 
 /**
  * Une en una sola consulta los resultados de las tres especializaciones de evaluación para los estudiantes activos
- * del grupo del teaching period. Una fila por (estudiante, evaluación).
+ * del grupo del teaching period. Una fila por (estudiante, evaluación). En exámenes cuenta la nota fijada a mano si la
+ * hay, y la hoja queda como pendiente mientras esté en revisión o haya fallado su lectura.
  */
 @Component
 public class EvaluationResultsAdapter implements EvaluationResultsPort {
 
     private static final String RESULTS_SQL = """
-            select sg.student_id, e.id, e.evaluation_category_id, es.score, e.maximum_score, false
+            select sg.student_id, e.id, e.evaluation_category_id, coalesce(es.score_override, es.score), e.maximum_score,
+                   false, coalesce(es.status in ('PROCESSING', 'REVIEW_REQUIRED', 'FAILED'), false)
             from teaching_periods tp
             join teaching_assignments ta on ta.id = tp.teaching_assignment_id
             join student_groups sg on sg.group_id = ta.group_id and sg.active
@@ -26,7 +28,7 @@ public class EvaluationResultsAdapter implements EvaluationResultsPort {
             left join exam_submissions es on es.exam_id = x.id and es.student_id = sg.student_id
             where tp.id = :tp
             union all
-            select sg.student_id, e.id, e.evaluation_category_id, ag.grade, e.maximum_score, false
+            select sg.student_id, e.id, e.evaluation_category_id, ag.grade, e.maximum_score, false, false
             from teaching_periods tp
             join teaching_assignments ta on ta.id = tp.teaching_assignment_id
             join student_groups sg on sg.group_id = ta.group_id and sg.active
@@ -38,7 +40,7 @@ public class EvaluationResultsAdapter implements EvaluationResultsPort {
             select sg.student_id, e.id, e.evaluation_category_id,
                    case ar.status when 'PRESENT' then e.maximum_score when 'ABSENT' then cast(0 as numeric(6,2)) end,
                    e.maximum_score,
-                   (ar.status is null or ar.status = 'EXCUSED')
+                   (ar.status is null or ar.status = 'EXCUSED'), false
             from teaching_periods tp
             join teaching_assignments ta on ta.id = tp.teaching_assignment_id
             join student_groups sg on sg.group_id = ta.group_id and sg.active
@@ -56,7 +58,7 @@ public class EvaluationResultsAdapter implements EvaluationResultsPort {
     public List<EvaluationResult> findByTeachingPeriodId(Long teachingPeriodId) {
         List<Object[]> rows = em.createNativeQuery(RESULTS_SQL).setParameter("tp", teachingPeriodId).getResultList();
         return rows.stream().map(r -> new EvaluationResult(((Number) r[0]).longValue(), ((Number) r[1]).longValue(),
-                ((Number) r[2]).longValue(), (BigDecimal) r[3], (BigDecimal) r[4], (Boolean) r[5])).toList();
+                ((Number) r[2]).longValue(), (BigDecimal) r[3], (BigDecimal) r[4], (Boolean) r[5], (Boolean) r[6])).toList();
     }
 
     @Override

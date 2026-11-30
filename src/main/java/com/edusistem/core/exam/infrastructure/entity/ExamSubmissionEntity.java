@@ -52,6 +52,9 @@ public class ExamSubmissionEntity extends AuditableEntity {
     @Column(name = "final_grade", precision = 6, scale = 2)
     private BigDecimal finalGrade;
 
+    @Column(name = "score_override", precision = 10, scale = 4)
+    private BigDecimal scoreOverride;
+
     @Column(name = "status_detail", length = 500)
     private String statusDetail;
 

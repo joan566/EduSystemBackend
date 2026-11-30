@@ -26,14 +26,15 @@ public class GradebookQueryAdapter implements GradebookQueryPort {
             select e.id, e.name, e.description, e.evaluation_date, e.maximum_score, e.evaluation_category_id,
                    case when x.id is not null then 'EXAM' when a.id is not null then 'ACTIVITY' else 'ATTENDANCE' end,
                    a.activity_type,
-                   case when x.id is not null then es.score
+                   case when x.id is not null then coalesce(es.score_override, es.score)
                         when a.id is not null then ag.grade
                         when ar.status = 'PRESENT' then e.maximum_score
                         when ar.status = 'ABSENT' then cast(0 as numeric(6,2)) end,
                    (s.id is not null and (ar.status is null or ar.status = 'EXCUSED')),
                    ag.comment,
                    coalesce(ag.graded_at, es.processed_at),
-                   a.id, x.id, es.id
+                   a.id, x.id, es.id,
+                   coalesce(es.status in ('PROCESSING', 'REVIEW_REQUIRED', 'FAILED'), false)
             from evaluations e
             left join exams x on x.evaluation_id = e.id
             left join exam_submissions es on es.exam_id = x.id and es.student_id = :student
@@ -66,7 +67,8 @@ public class GradebookQueryAdapter implements GradebookQueryPort {
                 .setParameter("student", studentId).getResultList();
         return rows.stream().map(r -> new GradebookRow(id(r[0]), (String) r[1], (String) r[2], time(r[3]),
                 (BigDecimal) r[4], id(r[5]), EvaluationType.valueOf((String) r[6]), (String) r[7], (BigDecimal) r[8],
-                Boolean.TRUE.equals(r[9]), (String) r[10], time(r[11]), id(r[12]), id(r[13]), id(r[14]))).toList();
+                Boolean.TRUE.equals(r[9]), (String) r[10], time(r[11]), id(r[12]), id(r[13]), id(r[14]),
+                Boolean.TRUE.equals(r[15]))).toList();
     }
 
     @Override

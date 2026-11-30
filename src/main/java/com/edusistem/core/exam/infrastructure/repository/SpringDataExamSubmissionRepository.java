@@ -20,7 +20,8 @@ public interface SpringDataExamSubmissionRepository extends JpaRepository<ExamSu
 
     @Query(value = """
             select new com.edusistem.core.exam.domain.vo.ExamSubmissionSummary(s.id, s.studentId, s.studentCode,
-                concat(st.lastName, ' ', st.firstName), s.status, s.score, s.finalGrade, s.statusDetail,
+                concat(st.lastName, ' ', st.firstName), s.status, s.score, s.finalGrade,
+                case when s.scoreOverride is not null then true else false end, s.statusDetail,
                 s.submittedAt, s.processedAt)
             from ExamSubmissionEntity s join StudentEntity st on st.id = s.studentId
             where s.examId = :examId and (:status is null or s.status = :status)
@@ -33,7 +34,8 @@ public interface SpringDataExamSubmissionRepository extends JpaRepository<ExamSu
 
     @Query("""
             select new com.edusistem.core.exam.domain.vo.ExamSubmissionSummary(s.id, s.studentId, s.studentCode,
-                concat(st.lastName, ' ', st.firstName), s.status, s.score, s.finalGrade, s.statusDetail,
+                concat(st.lastName, ' ', st.firstName), s.status, s.score, s.finalGrade,
+                case when s.scoreOverride is not null then true else false end, s.statusDetail,
                 s.submittedAt, s.processedAt)
             from ExamSubmissionEntity s join StudentEntity st on st.id = s.studentId
             where s.id in :ids""")

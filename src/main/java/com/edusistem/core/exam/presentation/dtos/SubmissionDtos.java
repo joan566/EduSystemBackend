@@ -10,7 +10,6 @@ import com.edusistem.core.exam.domain.vo.ExamSubmissionSummary;
 import com.edusistem.core.exam.domain.vo.SubmissionBatchDetails;
 import com.edusistem.core.exam.domain.vo.SubmissionDetails;
 import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -29,16 +28,19 @@ public final class SubmissionDtos {
                                       @Size(max = 300) String reason) {
     }
 
-    public record UpdateFinalGradeRequest(@NotNull @DecimalMin("0.00") BigDecimal finalGrade, @Size(max = 300) String reason) {
+    /** {@code finalGrade} nulo descarta la nota fijada a mano y vuelve a la calculada a partir de las respuestas. */
+    public record UpdateFinalGradeRequest(@DecimalMin("0.00") BigDecimal finalGrade, @Size(max = 300) String reason) {
     }
 
     public record SubmissionSummaryResponse(Long id, Long studentId, String studentCode, String studentName,
-                                            String status, BigDecimal score, BigDecimal finalGrade, String statusDetail,
+                                            String status, BigDecimal score, BigDecimal finalGrade,
+                                            boolean gradeOverridden, String statusDetail,
                                             LocalDateTime submittedAt, LocalDateTime processedAt) {
 
         public static SubmissionSummaryResponse from(ExamSubmissionSummary s) {
             return new SubmissionSummaryResponse(s.id(), s.studentId(), s.studentCode(), s.studentName(),
-                    s.status().name(), s.score(), s.finalGrade(), s.statusDetail(), s.submittedAt(), s.processedAt());
+                    s.status().name(), s.score(), s.finalGrade(), s.gradeOverridden(), s.statusDetail(),
+                    s.submittedAt(), s.processedAt());
         }
     }
 
@@ -52,7 +54,8 @@ public final class SubmissionDtos {
 
     public record SubmissionResponse(Long id, Long examId, String examName, StudentSummary student, String status,
                                      String statusDetail, BigDecimal score, BigDecimal maximumScore,
-                                     BigDecimal finalGrade, BigDecimal scaleMinimum, BigDecimal scaleMaximum,
+                                     BigDecimal finalGrade, boolean gradeOverridden, BigDecimal scaleMinimum,
+                                     BigDecimal scaleMaximum,
                                      LocalDateTime submittedAt, LocalDateTime processedAt, boolean hasImage,
                                      List<AnswerResponse> answers) {
 
@@ -63,7 +66,7 @@ public final class SubmissionDtos {
             return new SubmissionResponse(s.getId(), s.getExamId(), d.examName(),
                     new StudentSummary(d.student().getId(), d.student().getStudentCode(), d.student().fullName()),
                     s.getStatus().name(), s.getStatusDetail(), s.getScore(), d.maximumScore(), s.getFinalGrade(),
-                    d.scaleMinimum(), d.scaleMaximum(), s.getSubmittedAt(), s.getProcessedAt(), s.getImagePath() != null,
+                    s.isGradeOverridden(), d.scaleMinimum(), d.scaleMaximum(), s.getSubmittedAt(), s.getProcessedAt(), s.getImagePath() != null,
                     answers);
         }
 

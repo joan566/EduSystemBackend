@@ -169,9 +169,9 @@ public class SubmissionProcessingService implements SubmitAnswerSheetUseCase {
                     .detectionStatus(d.status()).detectionConfidence(d.confidence()).build());
         }
         submission.setAnswers(answers);
-        BigDecimal score = ExamScorer.score(exam.getQuestions(), answers);
-        submission.setScore(score);
-        submission.setFinalGrade(scale.convert(score, maximumScore));
+        // hoja nueva: una nota fijada a mano sobre la hoja anterior ya no aplica
+        submission.setScoreOverride(null);
+        submission.applyScore(ExamScorer.score(exam.getQuestions(), answers), scale, maximumScore);
         submission.setProcessedAt(now);
         submission.refreshReviewStatus();
     }

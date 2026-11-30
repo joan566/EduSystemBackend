@@ -70,7 +70,7 @@ public final class GradebookCalculator {
             return new Result(List.of(), null, null, entries);
         }
         List<EvaluationResult> results = rows.stream().map(r -> new EvaluationResult(studentId, r.evaluationId(),
-                r.categoryId(), r.earned(), r.maximumScore(), r.excluded())).toList();
+                r.categoryId(), r.earned(), r.maximumScore(), r.excluded(), r.pending())).toList();
         PeriodGradeCalculator.Result period = PeriodGradeCalculator.calculate(configuration, scale, results,
                 categoryNames);
         BigDecimal score = period.categories().stream()

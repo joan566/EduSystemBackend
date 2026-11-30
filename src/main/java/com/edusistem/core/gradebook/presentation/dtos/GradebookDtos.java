@@ -49,20 +49,22 @@ public final class GradebookDtos {
 
     /**
      * Una evaluación con el resultado del estudiante. {@code weight}: peso efectivo en la nota final (%);
-     * {@code contribution}: puntos sobre 100 que aporta. Nulos sin configuración completa.
+     * {@code contribution}: puntos sobre 100 que aporta. Nulos sin configuración completa. {@code pending}: nota
+     * provisional (hoja de examen en revisión o con lectura fallida).
      */
     public record EntryResponse(Long evaluationId, String name, String description, String type, String activityType,
                                 Long categoryId, String categoryName, LocalDateTime evaluationDate,
                                 BigDecimal maximumScore, BigDecimal earned, boolean excluded, BigDecimal weight,
                                 BigDecimal contribution, String comment, LocalDateTime gradedAt, Long activityId,
-                                Long examId, Long submissionId, boolean hasRubric, boolean hasAttachment) {
+                                Long examId, Long submissionId, boolean pending, boolean hasRubric,
+                                boolean hasAttachment) {
 
         static EntryResponse from(GradebookEntry e) {
             var r = e.row();
             return new EntryResponse(r.evaluationId(), r.name(), r.description(), r.type().name(), r.activityType(),
                     r.categoryId(), e.categoryName(), r.evaluationDate(), r.maximumScore(), r.earned(), r.excluded(),
                     e.weight(), e.contribution(), r.comment(), r.gradedAt(), r.activityId(), r.examId(),
-                    r.submissionId(), e.hasRubric(), e.hasAttachment());
+                    r.submissionId(), r.pending(), e.hasRubric(), e.hasAttachment());
         }
     }
 

@@ -150,7 +150,8 @@ public class ExamSubmissionController {
     }
 
     @PutMapping("/{submissionId}/final-grade")
-    @Operation(summary = "Modifica manualmente la nota final dentro de la escala (auditado)")
+    @Operation(summary = "Fija a mano la nota final dentro de la escala (auditado); finalGrade nulo vuelve a la calculada. "
+            + "La nota fijada se conserva al corregir respuestas y cuenta en el gradebook y la nota del periodo")
     public SubmissionResponse updateFinalGrade(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable Long examId,
                                                @PathVariable Long submissionId,
                                                @Valid @RequestBody UpdateFinalGradeRequest request) {

@@ -675,6 +675,75 @@ class ExamFlowIntegrationTest extends IntegrationTest {
         assertThat(notSubmitted).isEqualByComparingTo("0.00");
     }
 
+    private JsonNode periodRow(ExamFixture f, Student s) {
+        JsonNode report = get(f.teacher(), "/api/v1/teaching-periods/" + f.context().teachingPeriodId() + "/period-grades", 200);
+        for (JsonNode row : report.get("students")) {
+            if (row.get("studentId").asLong() == s.id()) {
+                return row;
+            }
+        }
+        throw new AssertionError("student not in the period report");
+    }
+
+    @Test
+    void manualFinalGradeReachesThePeriodGradeSurvivesAnswerFixesAndCanBeReset() {
+        ExamFixture f = fixture();
+        Student s = f.students().get(0);
+        JsonNode submitted = submitOk(f, s, correctExcept(1, 2));             // 8/10 => 4.00
+        assertThat(submitted.get("gradeOverridden").asBoolean()).isFalse();
+        assertThat(periodRow(f, s).get("periodGrade").decimalValue()).isEqualByComparingTo("2.40"); // 0.6 × 0.8 × 5
+        String base = "/api/v1/exams/" + f.examId() + "/submissions/" + submitted.get("id").asLong();
+
+        JsonNode graded = put(f.teacher(), base + "/final-grade", Map.of("finalGrade", 5.0, "reason", "bonificación"), 200);
+        assertThat(graded.get("gradeOverridden").asBoolean()).isTrue();
+        assertThat(periodRow(f, s).get("periodGrade").decimalValue()).isEqualByComparingTo("3.00"); // 0.6 × 1 × 5
+        JsonNode report = get(f.teacher(), "/api/v1/teaching-periods/" + f.context().teachingPeriodId()
+                + "/students/" + s.id() + "/grade-report", 200);
+        JsonNode entry = null;
+        for (JsonNode e : report.get("evaluations")) {
+            if (e.get("examId").asLong() == f.examId()) {
+                entry = e;
+            }
+        }
+        assertThat(entry).isNotNull();
+        assertThat(entry.get("earned").decimalValue()).isEqualByComparingTo("5");   // máximo 5 => nota 5/5
+        assertThat(entry.get("pending").asBoolean()).isFalse();
+
+        // corregir una respuesta recalcula la puntuación pero conserva la nota fijada a mano
+        String q1 = String.valueOf(CORRECT.charAt(0));
+        JsonNode fixed = put(f.teacher(), base + "/answers/1", Map.of("selectedOption", q1), 200);
+        assertThat(fixed.get("score").decimalValue()).isEqualByComparingTo("4.50");
+        assertThat(fixed.get("finalGrade").decimalValue()).isEqualByComparingTo("5.00");
+        assertThat(fixed.get("gradeOverridden").asBoolean()).isTrue();
+
+        // finalGrade nulo vuelve a la nota calculada, también en la nota del periodo
+        JsonNode reset = put(f.teacher(), base + "/final-grade", java.util.Collections.singletonMap("finalGrade", null), 200);
+        assertThat(reset.get("gradeOverridden").asBoolean()).isFalse();
+        assertThat(reset.get("finalGrade").decimalValue()).isEqualByComparingTo("4.50");
+        assertThat(periodRow(f, s).get("periodGrade").decimalValue()).isEqualByComparingTo("2.70"); // 0.6 × 0.9 × 5
+
+        String gradeAudit = get(f.teacher(), "/api/v1/audit-logs?action=GRADE_UPDATED&entityId=" + submitted.get("id").asLong(), 200)
+                .get("content").toString();
+        assertThat(gradeAudit).contains("4.00 -> 5.00 (manual)").contains("5.00 -> 4.50 (automatic)");
+    }
+
+    @Test
+    void sheetsPendingReviewAreFlaggedAsProvisionalInThePeriodGrade() {
+        ExamFixture f = fixture();
+        Student s = f.students().get(0);
+        BufferedImage image = answeredSheet(f, s, correctChoices());
+        SheetImages.mark(image, LAYOUT, DPI, 1, (CORRECT.charAt(0) - 'A' + 1) % 4); // doble marca en la 1
+        JsonNode result = parse(submit(f.teacher(), f.examId(), image, Map.of()), 201);
+        assertThat(result.get("status").asText()).isEqualTo("REVIEW_REQUIRED");
+
+        assertThat(periodRow(f, s).get("pendingEvaluations").asInt()).isEqualTo(1);
+        assertThat(periodRow(f, f.students().get(1)).get("pendingEvaluations").asInt()).isZero();
+
+        put(f.teacher(), "/api/v1/exams/" + f.examId() + "/submissions/" + result.get("id").asLong() + "/answers/1",
+                Map.of("selectedOption", String.valueOf(CORRECT.charAt(0))), 200);
+        assertThat(periodRow(f, s).get("pendingEvaluations").asInt()).isZero();
+    }
+
     @Test
     void defaultPointsKeepTheRequestedMaximumScore() {
         Teacher t = newTeacher();

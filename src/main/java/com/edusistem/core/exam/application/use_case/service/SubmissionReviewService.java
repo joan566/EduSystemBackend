@@ -32,7 +32,6 @@ import com.edusistem.core.student.domain.outputports.StudentRepositoryPort;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Locale;
@@ -117,16 +116,16 @@ public class SubmissionReviewService implements ReviewSubmissionUseCase, QuerySu
         answer.setDetectionStatus(AnswerDetectionStatus.MANUAL);
 
         GradingScale scale = loader.requireScale(ctx.evaluation().getTeachingPeriodId());
-        BigDecimal score = ExamScorer.score(ctx.exam().getQuestions(), submission.getAnswers());
-        submission.setScore(score);
-        submission.setFinalGrade(scale.convert(score, ctx.evaluation().getMaximumScore()));
+        submission.applyScore(ExamScorer.score(ctx.exam().getQuestions(), submission.getAnswers()), scale,
+                ctx.evaluation().getMaximumScore());
         submission.refreshReviewStatus();
         ExamSubmission saved = submissions.save(submission);
 
         audit.success(command.teacherId(), AuditAction.ANSWER_UPDATED, target(saved, ctx),
                 "Q" + question.getQuestionNumber() + ": " + before + " -> " + describe(answer)
                         + "; score " + scoreBefore + " -> " + saved.getScore()
-                        + "; finalGrade " + gradeBefore + " -> " + saved.getFinalGrade() + reason(command.reason()));
+                        + "; finalGrade " + gradeBefore + " -> " + saved.getFinalGrade()
+                        + (saved.isGradeOverridden() ? " (manual final grade kept)" : "") + reason(command.reason()));
         return assembler.assemble(saved);
     }
 
@@ -137,17 +136,23 @@ public class SubmissionReviewService implements ReviewSubmissionUseCase, QuerySu
         ExamSubmission submission = findSubmission(command.examId(), command.submissionId());
         requireReviewable(submission);
         GradingScale scale = loader.requireScale(ctx.evaluation().getTeachingPeriodId());
-        if (command.finalGrade() == null || !scale.contains(command.finalGrade())) {
+        if (command.finalGrade() != null && !scale.contains(command.finalGrade())) {
             throw new InvalidRequestException("GRADE_OUT_OF_RANGE", "finalGrade must be between "
                     + scale.getMinimumValue().stripTrailingZeros().toPlainString() + " and "
                     + scale.getMaximumValue().stripTrailingZeros().toPlainString());
         }
         BigDecimal before = submission.getFinalGrade();
-        submission.setFinalGrade(command.finalGrade().setScale(2, RoundingMode.HALF_UP));
+        BigDecimal maximumScore = ctx.evaluation().getMaximumScore();
+        if (command.finalGrade() == null) {
+            submission.clearGradeOverride(scale, maximumScore); // nulo = volver a la nota calculada
+        } else {
+            submission.overrideFinalGrade(command.finalGrade(), scale, maximumScore);
+        }
         submission.setProcessedAt(LocalDateTime.now(clock));
         ExamSubmission saved = submissions.save(submission);
         audit.success(command.teacherId(), AuditAction.GRADE_UPDATED, target(saved, ctx),
-                "finalGrade " + before + " -> " + saved.getFinalGrade() + " (score " + saved.getScore() + ")"
+                "finalGrade " + before + " -> " + saved.getFinalGrade()
+                        + (saved.isGradeOverridden() ? " (manual)" : " (automatic)") + " (score " + saved.getScore() + ")"
                         + reason(command.reason()));
         return assembler.assemble(saved);
     }
