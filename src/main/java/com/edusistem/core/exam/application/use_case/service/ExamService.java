@@ -134,8 +134,13 @@ public class ExamService implements ManageExamUseCase {
         if (inputs == null || inputs.isEmpty()) {
             throw new InvalidRequestException("QUESTIONS_REQUIRED", "At least one question is required");
         }
-        BigDecimal defaultPoints = evaluation.getMaximumScore()
-                .divide(BigDecimal.valueOf(inputs.size()), 2, RoundingMode.HALF_UP);
+        BigDecimal maximumScore = evaluation.getMaximumScore();
+        BigDecimal defaultPoints = maximumScore.divide(BigDecimal.valueOf(inputs.size()), 2, RoundingMode.HALF_UP);
+        // Si ninguna pregunta trae puntos, el último reparto absorbe el redondeo para conservar el máximo pedido
+        // (10 puntos en 3 preguntas = 3.33 + 3.33 + 3.34, no 9.99).
+        boolean allDefault = inputs.stream().allMatch(in -> in.points() == null);
+        int lastByNumber = inputs.stream().mapToInt(ExamCommands.QuestionInput::questionNumber).max().orElse(0);
+        BigDecimal lastPoints = maximumScore.subtract(defaultPoints.multiply(BigDecimal.valueOf(inputs.size() - 1)));
         List<ExamQuestion> questions = new ArrayList<>();
         for (ExamCommands.QuestionInput in : inputs) {
             List<ExamQuestionOption> options = new ArrayList<>();
@@ -146,7 +151,10 @@ public class ExamService implements ManageExamUseCase {
             }
             questions.add(ExamQuestion.builder().questionNumber(in.questionNumber()).statement(in.statement())
                     .correctOption(in.correctOption() == null ? null : in.correctOption().trim().toUpperCase())
-                    .points(in.points() != null ? in.points() : defaultPoints).options(options).build());
+                    .points(in.points() != null ? in.points()
+                            : allDefault && in.questionNumber() == lastByNumber && lastPoints.signum() > 0 ? lastPoints
+                            : defaultPoints)
+                    .options(options).build());
         }
         exam.replaceQuestions(questions);
         evaluation.setMaximumScore(exam.totalPoints());

@@ -676,6 +676,21 @@ class ExamFlowIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void defaultPointsKeepTheRequestedMaximumScore() {
+        Teacher t = newTeacher();
+        Context c = newContext(t);
+        List<Map<String, Object>> three = questions(3);
+        JsonNode exam = post(t, "/api/v1/exams", Map.of("teachingPeriodId", c.teachingPeriodId(), "name", unique("Quiz "),
+                "maximumScore", 10, "numberOfQuestions", 3, "questions", three), 201);
+        assertThat(exam.toString()).contains("3.34");
+        java.math.BigDecimal total = java.math.BigDecimal.ZERO;
+        for (JsonNode q : exam.get("questions")) {
+            total = total.add(q.get("points").decimalValue());
+        }
+        assertThat(total).isEqualByComparingTo("10");
+    }
+
+    @Test
     void processingRequiresAGradingConfigurationAndAnOwner() {
         ExamFixture f = fixture();
         // otro profesor no puede ni leer ni subir
