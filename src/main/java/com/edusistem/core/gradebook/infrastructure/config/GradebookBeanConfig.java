@@ -8,9 +8,11 @@ import com.edusistem.core.gradebook.application.contracts.EnrolledStudentLookup;
 import com.edusistem.core.gradebook.application.enrollment.DefaultEnrolledStudentLookup;
 import com.edusistem.core.gradebook.application.use_case.service.GradeAttachmentService;
 import com.edusistem.core.gradebook.application.use_case.service.GradebookService;
+import com.edusistem.core.gradebook.application.use_case.service.ObservationDraftService;
 import com.edusistem.core.gradebook.application.use_case.service.ReportCardService;
 import com.edusistem.core.gradebook.application.use_case.service.RubricService;
 import com.edusistem.core.gradebook.application.use_case.service.StudentObservationService;
+import com.edusistem.core.gradebook.domain.inputports.ManageStudentObservationUseCase;
 import com.edusistem.core.gradebook.domain.inputports.QueryGradebookUseCase;
 import com.edusistem.core.gradebook.domain.outputports.GradeAttachmentRepositoryPort;
 import com.edusistem.core.gradebook.domain.outputports.GradebookQueryPort;
@@ -21,6 +23,7 @@ import com.edusistem.core.grading.domain.outputports.GradingConfigurationReposit
 import com.edusistem.core.grading.domain.outputports.GradingScaleRepositoryPort;
 import com.edusistem.core.shared.application.service.OwnershipGuard;
 import com.edusistem.core.shared.domain.outputports.FileStoragePort;
+import com.edusistem.core.shared.domain.outputports.TextGenerationPort;
 import com.edusistem.core.student.domain.outputports.StudentGroupRepositoryPort;
 import com.edusistem.core.student.domain.outputports.StudentRepositoryPort;
 import java.time.Clock;
@@ -55,6 +58,17 @@ public class GradebookBeanConfig {
                                         OwnershipGuard guard, RecordAuditUseCase audit, Clock clock,
                                         ZoneId schoolZoneId) {
         return new ReportCardService(gradebook, teachingPeriods, students, renderer, guard, audit, clock,
+                schoolZoneId);
+    }
+
+    @Bean
+    ObservationDraftService observationDraftService(QueryGradebookUseCase gradebook,
+                                                    ManageStudentObservationUseCase observations,
+                                                    TeachingPeriodRepositoryPort teachingPeriods,
+                                                    StudentRepositoryPort students, TextGenerationPort ai,
+                                                    OwnershipGuard guard, RecordAuditUseCase audit, Clock clock,
+                                                    ZoneId schoolZoneId) {
+        return new ObservationDraftService(gradebook, observations, teachingPeriods, students, ai, guard, audit, clock,
                 schoolZoneId);
     }
 

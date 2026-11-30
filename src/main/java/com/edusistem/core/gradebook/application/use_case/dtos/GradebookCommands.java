@@ -30,4 +30,22 @@ public final class GradebookCommands {
     /** Texto en blanco borra la observación. */
     public record SaveObservation(Long teacherId, Long teachingPeriodId, Long studentId, String text) {
     }
+
+    /** AUTO usa IA si está configurada y si no plantillas; AI exige IA; TEMPLATE nunca envía datos fuera. */
+    public enum DraftMode { AUTO, AI, TEMPLATE }
+
+    /**
+     * Borradores de observación (no se guardan). {@code studentIds} nulo o vacío = todo el grupo;
+     * {@code onlyMissing} = solo estudiantes sin observación; {@code tone}: FORMAL (por defecto) o CLOSE.
+     */
+    public record DraftObservations(Long teacherId, Long teachingPeriodId, List<Long> studentIds, DraftMode mode,
+                                    boolean onlyMissing, String tone) {
+    }
+
+    public record ObservationInput(Long studentId, String text) {
+    }
+
+    /** Guarda varias observaciones a la vez (todo o nada); texto vacío borra la observación. */
+    public record SaveObservations(Long teacherId, Long teachingPeriodId, List<ObservationInput> observations) {
+    }
 }
