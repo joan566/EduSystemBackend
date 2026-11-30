@@ -17,7 +17,11 @@ import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Archivos en disco local. Con {@code edusistem.storage.encryption-key} se guardan cifrados con AES-256-GCM:
@@ -28,6 +32,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class LocalFileStorageAdapter implements FileStoragePort {
 
+    private static final Logger log = LoggerFactory.getLogger(LocalFileStorageAdapter.class);
     private static final byte[] MAGIC = "EDUENC1\0".getBytes(StandardCharsets.US_ASCII);
     private static final int IV_LENGTH = 12;
     private static final int TAG_BITS = 128;
@@ -51,6 +56,16 @@ public class LocalFileStorageAdapter implements FileStoragePort {
             Files.write(target, key == null ? content : encrypt(content, relative));
         } catch (IOException e) {
             throw new UncheckedIOException("Could not store file " + safeName, e);
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != STATUS_COMMITTED) {
+                        quietlyDelete(relative); // la transacción que iba a referenciarlo se revirtió
+                    }
+                }
+            });
         }
         return relative;
     }
@@ -76,6 +91,28 @@ public class LocalFileStorageAdapter implements FileStoragePort {
     @Override
     public void delete(String relativePath) throws IOException {
         Files.deleteIfExists(resolve(relativePath));
+    }
+
+    @Override
+    public void deleteAfterCommit(String relativePath) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            quietlyDelete(relativePath);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                quietlyDelete(relativePath);
+            }
+        });
+    }
+
+    private void quietlyDelete(String relativePath) {
+        try {
+            delete(relativePath);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Could not delete stored file {}", relativePath, e);
+        }
     }
 
     private Path resolve(String relativePath) {

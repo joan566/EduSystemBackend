@@ -33,7 +33,6 @@ import com.edusistem.core.shared.domain.outputports.FileStoragePort;
 import com.edusistem.core.student.domain.entity.Student;
 import com.edusistem.core.student.domain.outputports.StudentGroupRepositoryPort;
 import com.edusistem.core.student.domain.outputports.StudentRepositoryPort;
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -144,15 +143,13 @@ public class SubmissionProcessingService implements SubmitAnswerSheetUseCase {
         return assembler.assemble(saved);
     }
 
-    /** Al reemplazar una hoja, la foto anterior (datos del estudiante) no debe quedar huérfana en disco. */
+    /**
+     * Al reemplazar una hoja, la foto anterior (datos del estudiante) no debe quedar huérfana en disco. Se borra al
+     * confirmar: si la transacción se revierte, la submission sigue apuntando a ella.
+     */
     private void deletePreviousImage(String previousPath, String currentPath) {
-        if (previousPath == null || previousPath.equals(currentPath)) {
-            return;
-        }
-        try {
-            storage.delete(previousPath);
-        } catch (IOException | RuntimeException e) {
-            log.warn("Could not delete the replaced answer sheet image {}", previousPath, e);
+        if (previousPath != null && !previousPath.equals(currentPath)) {
+            storage.deleteAfterCommit(previousPath);
         }
     }
 
